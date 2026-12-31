@@ -36,7 +36,7 @@ function NavRow({ item, active }: { item: BusinessNavItem; active: boolean }) {
       <div
         aria-disabled="true"
         data-tour={item.tourId}
-        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground/40"
+        className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground/40"
       >
         <Icon className="size-4.5" />
         <span className="flex-1 truncate">{item.label}</span>
@@ -53,13 +53,13 @@ function NavRow({ item, active }: { item: BusinessNavItem; active: boolean }) {
       aria-current={active ? "page" : undefined}
       data-tour={item.tourId}
       className={cn(
-        "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+        "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
         active
-          ? "bg-brand/15 text-brand"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-linear-to-r from-foreground/14 to-foreground/5 text-foreground"
+          : "text-muted-foreground hover:text-foreground",
       )}
     >
-      <Icon className={cn("size-4.5", active && "text-brand")} />
+      <Icon className="size-4.5" />
       {item.label}
     </Link>
   );
@@ -118,16 +118,16 @@ export function BusinessSidebarNav({
   }
 
   return (
-    <nav aria-label="Business" className="flex-1 space-y-5">
+    <nav aria-label="Business" className="flex-1 space-y-7">
       <div className="space-y-1">
         <NavRow item={OVERVIEW_NAV_ITEM} active={OVERVIEW_NAV_ITEM.href === activeHref} />
       </div>
       {sections.map((section) => (
         <div key={section.label}>
-          <p className="px-3 font-mono text-[10px] tracking-wider text-muted-foreground/60 uppercase">
+          <p className="px-3 text-sm font-semibold text-foreground">
             {section.label}
           </p>
-          <div className="mt-1.5 space-y-1">
+          <div className="mt-2 space-y-0.5">
             {section.items.map((item) => (
               <NavRow key={item.label} item={item} active={item.href === activeHref} />
             ))}

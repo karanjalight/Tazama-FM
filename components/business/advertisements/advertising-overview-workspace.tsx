@@ -69,7 +69,7 @@ export function AdvertisingOverviewWorkspace({
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Advertisements</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Advertisements</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Ads take over your chosen screens on schedule. Every play is counted, and views, reach and revenue are estimated from them.
           </p>

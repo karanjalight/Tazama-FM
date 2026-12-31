@@ -15,7 +15,7 @@ export function CampaignList({ campaigns, totals }: { campaigns: NetworkCampaign
           <li key={c.id}>
             <Link href={`/business/campaigns/${c.id}`} className="grid items-center gap-x-6 gap-y-3 px-5 py-4 transition-colors hover:bg-muted/40 md:grid-cols-[minmax(0,1fr)_auto_22rem]">
               <div className="flex min-w-0 items-center gap-4">
-                <CreativePreview creative={c.creative} className="w-24 shrink-0 rounded-lg" />
+                <CreativePreview creative={c.creative} className="w-32 shrink-0 rounded-xl" />
                 <div className="min-w-0">
                   <p className="truncate font-medium text-foreground">{c.name}</p>
                   <p className="text-sm text-muted-foreground">

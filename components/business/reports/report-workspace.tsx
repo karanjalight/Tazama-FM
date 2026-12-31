@@ -57,7 +57,7 @@ export function ReportWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Reports</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Reports</h1>
           <p className="mt-1 text-sm text-muted-foreground">Filter your Tazama performance data and download it as a report.</p>
         </div>
         <div className="relative">

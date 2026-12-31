@@ -21,7 +21,7 @@ export function LocationCreatedSuccess({
         <Check className="size-7" strokeWidth={2.5} />
       </span>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{locationName} created</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">{locationName} created</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           It&apos;s now available to pair devices, set up audio zones, and schedule content.
         </p>

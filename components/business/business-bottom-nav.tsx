@@ -45,8 +45,8 @@ function TabLink({ item, active }: { item: BusinessNavItem; active: boolean }) {
       aria-current={active ? "page" : undefined}
       className="flex flex-1 flex-col items-center gap-0.5 py-1"
     >
-      <Icon className={cn("size-5", active ? "text-brand" : "text-muted-foreground")} />
-      <span className={cn("text-[11px] font-medium", active ? "text-brand" : "text-muted-foreground")}>{item.label}</span>
+      <Icon className={cn("size-5", active ? "text-foreground" : "text-muted-foreground")} />
+      <span className={cn("text-[11px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>{item.label}</span>
     </Link>
   );
 }

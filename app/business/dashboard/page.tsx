@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Building2, Megaphone, MonitorPlay, Signal, Users } from "lucide-react";
+import Link from "next/link";
+import { Clapperboard, Megaphone, MonitorPlay, Users } from "lucide-react";
 
 import { getBusinessViewer } from "@/lib/business/viewer";
 import { getBranchCardSummaries } from "@/lib/business/queries";
@@ -16,7 +17,16 @@ import {
   type Announcement,
   type AnnouncementTargetOptions,
 } from "@/lib/business/announcement-types";
-import type { BranchCardSummary } from "@/lib/business/types";
+import type { BranchCardSummary, BusinessViewer } from "@/lib/business/types";
+import type { RoomTrack } from "@/lib/rooms/types";
+import { computeAdAnalytics, computeLiveAdStatus, type AdAnalytics, type LiveAdStatus } from "@/lib/business/ad-analytics";
+import { loadAdContext } from "@/lib/business/ad-context";
+import { formatCount, formatKes } from "@/components/business/advertisements/format";
+import { DayChart } from "@/components/business/day-chart";
+import { HeroPanel, heroButton } from "@/components/business/visual/hero-panel";
+import { NowPlayingBar } from "@/components/business/visual/now-playing-bar";
+import { Equalizer } from "@/components/brand/equalizer";
+import { Cover } from "@/components/cover";
 import { getChecklistCounts } from "@/lib/business/onboarding-queries";
 import { buildChecklist, isChecklistComplete, isChecklistVisible } from "@/lib/business/onboarding-checklist";
 import { GettingStartedCard } from "@/components/business/tour/getting-started-card";
@@ -28,8 +38,6 @@ import {
   type DashboardNowPlayingEntry,
 } from "@/components/business/dashboard/now-playing-panel";
 import { QuickActions } from "@/components/business/dashboard/quick-actions";
-import { EngagementChart } from "@/components/business/dashboard/engagement-chart";
-import { TopContentTable } from "@/components/business/dashboard/top-content-table";
 import {
   AnnouncementsPanel,
   type DashboardAnnouncementEntry,
@@ -43,18 +51,11 @@ import { PromoBanner } from "@/components/business/dashboard/promo-banner";
 import { AdvertiserDashboard } from "@/components/business/network/advertiser-dashboard";
 import { PendingAdsNotice } from "@/components/business/network/pending-ads-notice";
 import { TransportDashboard } from "@/components/business/transport/transport-dashboard";
-import { PREVIEW_STATS } from "@/components/business/dashboard/mock-data";
 
 export const metadata: Metadata = { title: "Business Dashboard" };
 
-/**
- * Locations, screens, online/offline status, recent announcements,
- * now-playing and active-user counts below are real Supabase reads.
- * Engagement Overview and Top Content's plays/engagement figures stay on
- * mock-data.ts (no analytics-event log exists yet), and the promo banner
- * stays static (no ad backend exists yet — see
- * components/business/advertisements' own mock-data for that story).
- */
+/** Every number here is real. Ad revenue is estimated from counted plays
+ * (lib/business/ad-estimates.ts) and labelled so. */
 export default async function BusinessDashboardPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
@@ -64,12 +65,13 @@ export default async function BusinessDashboardPage() {
   // Owners/admins get the getting-started checklist; managers join an already-set-up business.
   const checklistEligible = viewer.role !== "manager" && !viewer.checklistDismissedAt;
 
-  const [locations, branchSummaries, announcements, targetOptions, checklistCounts] = await Promise.all([
+  const [locations, branchSummaries, announcements, targetOptions, checklistCounts, { ads, live }] = await Promise.all([
     listLocationSummaries(viewer.businessId),
     getBranchCardSummaries(viewer.businessId),
     listAnnouncements(viewer.businessId),
     getAnnouncementTargetOptions(viewer),
     checklistEligible ? getChecklistCounts(viewer.businessId) : Promise.resolve(null),
+    loadAdActivity(viewer),
   ]);
 
   const devices = await listDeviceStatusSummaries(locations.map((l) => l.id));
@@ -81,10 +83,7 @@ export default async function BusinessDashboardPage() {
   const { status, offlineScreens } = buildScreenStatus(locations, devices);
   const dashboardLocations = buildDashboardLocations(locations, devices);
 
-  const stats: StatItem[] = [
-    ...buildDashboardStats(status, locations, branchSummaries, announcements),
-    ...PREVIEW_STATS,
-  ];
+  const stats = buildDashboardStats(status, branchSummaries, announcements, ads, live);
   const nowPlayingEntries = buildNowPlayingEntries(branchSummaries);
   const announcementEntries = buildAnnouncementEntries(announcements, targetOptions);
   const defaultBranchSlug = locations[0]?.slug ?? null;
@@ -94,62 +93,80 @@ export default async function BusinessDashboardPage() {
   // Once everything is done, retire the checklist so later loads skip its queries.
   const recordChecklistComplete = checklistCounts !== null && isChecklistComplete(checklistCounts);
 
+  const playing = nowPlayingEntries.filter((e) => e.isPlaying && e.track);
+  const lead = playing[0];
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Welcome back
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Here&apos;s what&apos;s happening across {viewer.businessName} today.
-        </p>
-      </header>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <HeroPanel
+          eyebrow={viewer.businessName}
+          title="Welcome back"
+          text={
+            status.total
+              ? `${status.online} of ${status.total} ${status.total === 1 ? "screen" : "screens"} online across ${locations.length} ${locations.length === 1 ? "location" : "locations"}.`
+              : "Connect your first screen to start playing music and showing content."
+          }
+          action={
+            defaultBranchSlug ? (
+              <Link href={`/business/branches/${defaultBranchSlug}/screens-devices`} className={heroButton}>Add screen</Link>
+            ) : (
+              <Link href="/business/branches" className={heroButton}>Your locations</Link>
+            )
+          }
+          meta={playing.length > 0 && <><Equalizer bars={4} barClassName="bg-white" />Music on in {playing.length} {playing.length === 1 ? "location" : "locations"}</>}
+          art={<CoverStack lead={lead?.track ?? null} />}
+        />
+        <DayChart title="Ad plays" noun="ad plays" days={ads.daily.map((d) => ({ date: d.date, value: d.plays }))} total={ads.totals.plays} />
+      </div>
 
       {viewer.role !== "manager" && <PendingAdsNotice businessId={viewer.businessId} />}
       {showChecklist && <GettingStartedCard items={checklistItems} />}
       {recordChecklistComplete && <ChecklistCompletionRecorder />}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((stat, i) => (
           <StatTile key={stat.key} stat={stat} delayMs={i * 40} />
         ))}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-12">
-        <div className="xl:col-span-5">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="space-y-6">
           <LocationsPanel locations={dashboardLocations} />
-        </div>
-        <div className="xl:col-span-4">
-          <NowPlayingPanel entries={nowPlayingEntries} />
-        </div>
-        <div className="xl:col-span-3">
-          <QuickActions defaultBranchSlug={defaultBranchSlug} />
-        </div>
-      </div>
-
-      <div className="grid items-start gap-4 xl:grid-cols-12">
-        <div className="rounded-2xl border border-border bg-card p-5 xl:col-span-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground">Engagement Overview</h2>
-            <span className="font-mono text-xs text-muted-foreground">Today</span>
-          </div>
-          <div className="mt-4">
-            <EngagementChart />
-          </div>
-        </div>
-        <div className="xl:col-span-3">
-          <TopContentTable />
-        </div>
-        <div className="xl:col-span-3">
+          {/* One song is already in the bar below. */}
+          {playing.length !== 1 && <NowPlayingPanel entries={nowPlayingEntries} />}
           <AnnouncementsPanel announcements={announcementEntries} />
         </div>
-        <div className="xl:col-span-2">
+        <div className="space-y-6">
+          <QuickActions defaultBranchSlug={defaultBranchSlug} />
           <ScreenStatusDonut status={status} offlineScreens={offlineScreens} />
         </div>
       </div>
 
-      <PromoBanner />
+      {viewer.role !== "manager" && <PromoBanner />}
+
+      {lead?.track && (
+        <NowPlayingBar track={lead.track} place={lead.branchName} others={playing.length - 1} href="/business/branches" />
+      )}
     </div>
+  );
+}
+
+async function loadAdActivity(viewer: BusinessViewer) {
+  const ctx = await loadAdContext(viewer);
+  const [ads, live] = await Promise.all([computeAdAnalytics(ctx, { range: "Last 30 days" }), computeLiveAdStatus(ctx)]);
+  return { ads, live };
+}
+
+/** Fanned covers for the hero, led by the song that's on. */
+function CoverStack({ lead }: { lead: RoomTrack | null }) {
+  const card = "absolute top-1/2 rounded-3xl shadow-[0_24px_50px_rgb(0_0_0/0.4)]";
+  return (
+    <>
+      <Cover src="/home/cover-golden-hour.webp" title="" sizes="240px" className={`${card} right-[4%] w-36 -translate-y-1/2 rotate-12 @2xl:w-[46%]`} />
+      <Cover src="/home/cover-weekend-mix.webp" title="" sizes="260px" className={`${card} right-[22%] w-40 -translate-y-1/2 rotate-3 @2xl:w-[50%]`} />
+      <Cover src={lead ? (lead.thumbnailUrl ?? undefined) : "/home/cover-lunch-rush.webp"} title={lead?.title ?? ""} sizes="300px" className={`${card} right-[42%] w-44 -translate-y-1/2 -rotate-6 @2xl:w-[54%]`} />
+    </>
   );
 }
 
@@ -174,66 +191,24 @@ function formatSince(iso: string): string {
 
 function buildDashboardStats(
   screenStatus: DashboardScreenStatus,
-  locations: LocationSummary[],
   branchSummaries: BranchCardSummary[],
   announcements: Announcement[],
+  ads: AdAnalytics,
+  live: LiveAdStatus,
 ): StatItem[] {
-  const { total: totalScreens, online: onlineScreens, offline: offlineScreens, pending: pendingScreens } =
-    screenStatus;
-
   const now = new Date();
-  const sentToday = announcements.filter(
-    (a) => a.status === "sent" && a.sentAt && isSameCalendarDay(a.sentAt, now),
-  ).length;
-
-  const liveUsers = branchSummaries.reduce((sum, s) => sum + s.liveVisitorCount, 0);
-
-  const screensSublabel = [`${onlineScreens} online`, `${offlineScreens} offline`];
-  if (pendingScreens > 0) screensSublabel.push(`${pendingScreens} pending`);
+  const sentToday = announcements.filter((a) => a.status === "sent" && a.sentAt && isSameCalendarDay(a.sentAt, now)).length;
+  const guests = branchSummaries.reduce((sum, s) => sum + s.liveVisitorCount, 0);
+  const notOn = [
+    screenStatus.offline > 0 && `${screenStatus.offline} offline`,
+    screenStatus.pending > 0 && `${screenStatus.pending} not connected yet`,
+  ].filter(Boolean);
 
   return [
-    {
-      key: "locations",
-      label: "Locations",
-      value: String(locations.length),
-      sublabel: locations.length ? "All locations" : "No locations yet",
-      icon: Building2,
-      color: "violet",
-    },
-    {
-      key: "screens",
-      label: "Screens",
-      value: String(totalScreens),
-      sublabel: totalScreens ? screensSublabel.join(" · ") : "No screens paired",
-      icon: MonitorPlay,
-      color: "blue",
-    },
-    {
-      key: "online",
-      label: "Online",
-      value: String(onlineScreens),
-      sublabel: totalScreens
-        ? `${((onlineScreens / totalScreens) * 100).toFixed(1)}% of screens`
-        : "—",
-      icon: Signal,
-      color: "emerald",
-    },
-    {
-      key: "announcements",
-      label: "Announcements",
-      value: String(sentToday),
-      sublabel: "Sent today",
-      icon: Megaphone,
-      color: "pink",
-    },
-    {
-      key: "users",
-      label: "Active Users",
-      value: String(liveUsers),
-      sublabel: "Live right now",
-      icon: Users,
-      color: "blue",
-    },
+    { key: "screens", label: "Screens online", value: `${screenStatus.online}/${screenStatus.total}`, sublabel: notOn.join(", ") || (screenStatus.total ? "All online" : "No screens yet"), icon: MonitorPlay, color: "emerald" },
+    { key: "users", label: "Guests connected", value: formatCount(guests), sublabel: "Right now", icon: Users, color: "blue" },
+    { key: "adPlays", label: "Ad plays today", value: formatCount(live.totalPlaysToday), sublabel: `${formatKes(ads.totals.revenue)} est. in 30 days`, icon: Clapperboard, color: "violet" },
+    { key: "announcements", label: "Announcements", value: formatCount(sentToday), sublabel: "Sent today", icon: Megaphone, color: "amber" },
   ];
 }
 

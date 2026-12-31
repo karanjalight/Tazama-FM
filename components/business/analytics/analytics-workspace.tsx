@@ -71,7 +71,7 @@ export function AnalyticsWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Analytics</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Analytics</h1>
           <p className="mt-1 text-sm text-muted-foreground">Understand how your Tazama network is performing.</p>
         </div>
         <div className="relative">

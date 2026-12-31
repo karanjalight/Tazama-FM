@@ -4,7 +4,7 @@ import { Clapperboard, Coins, Eye } from "lucide-react";
 
 import { EstimateInfo } from "@/components/business/advertisements/estimate-info";
 import { formatCount, formatKes } from "@/components/business/advertisements/format";
-import { DayBars } from "@/components/business/day-bars";
+import { DayChart } from "@/components/business/day-chart";
 import { NetworkSetupNeeded } from "@/components/business/network/network-setup-needed";
 import { DecidedAds, HostSettingsForm, PendingAds } from "@/components/business/network/outside-ads-workspace";
 import { StatTile, type StatItem } from "@/components/business/stat-tile";
@@ -37,7 +37,7 @@ export default async function OutsideAdsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Outside ads</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Outside ads</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Other brands pay to play on your screens. You choose which ones.</p>
         </div>
         <EstimateInfo />
@@ -50,7 +50,7 @@ export default async function OutsideAdsPage() {
         </div>
       )}
       {network.allTime.plays > 0 && (
-        <DayBars title="Earnings by day" noun="KES est." days={network.days.map((d) => ({ date: d.key, value: d.cost }))} total={network.last30.cost} />
+        <DayChart title="Earnings by day" noun="KES est." days={network.days.map((d) => ({ date: d.key, value: d.cost }))} total={network.last30.cost} />
       )}
       {decided.length > 0 && <DecidedAds requests={decided} canEdit={canEdit} />}
     </div>

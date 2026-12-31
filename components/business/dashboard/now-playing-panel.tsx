@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Music2 } from "lucide-react";
 
+import { Equalizer } from "@/components/brand/equalizer";
+import { Cover } from "@/components/cover";
 import type { RoomTrack } from "@/lib/rooms/types";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,8 +14,6 @@ export interface DashboardNowPlayingEntry {
   isPlaying: boolean;
 }
 
-const BAR_HEIGHTS = [40, 70, 30, 90, 55, 75, 35, 60, 45, 85, 50, 65, 30, 95, 40];
-
 export function NowPlayingPanel({ entries }: { entries: DashboardNowPlayingEntry[] }) {
   const playing = entries.filter(
     (e): e is DashboardNowPlayingEntry & { track: RoomTrack } => e.isPlaying && e.track !== null,
@@ -23,7 +23,7 @@ export function NowPlayingPanel({ entries }: { entries: DashboardNowPlayingEntry
   return (
     <div className="rounded-2xl border border-border bg-card p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-foreground">Now Playing Across Locations</h2>
+        <h2 className="text-base font-semibold text-foreground">Now playing</h2>
         <Link
           href="/business/branches"
           className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -35,23 +35,13 @@ export function NowPlayingPanel({ entries }: { entries: DashboardNowPlayingEntry
       {hero ? (
         <>
           <div className="mt-4 flex gap-3">
-            <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-linear-to-br from-rose-500/25 to-amber-500/25 text-foreground">
-              <Music2 className="size-6" />
-            </span>
+            <Cover src={hero.track.thumbnailUrl ?? undefined} title={hero.track.title} sizes="80px" className="size-20 shrink-0 rounded-2xl" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium text-foreground">{hero.track.title}</p>
               <p className="truncate text-xs text-muted-foreground">
                 {hero.track.artist ?? "Unknown artist"} · {hero.branchName}
               </p>
-              <div aria-hidden="true" className="mt-2.5 flex h-6 items-end gap-0.5">
-                {BAR_HEIGHTS.map((h, i) => (
-                  <span
-                    key={i}
-                    className="w-1 rounded-full bg-brand/70"
-                    style={{ height: `${h}%` }}
-                  />
-                ))}
-              </div>
+              <Equalizer bars={6} className="mt-2.5 h-5" barClassName="bg-violet-500" />
             </div>
           </div>
 
@@ -62,9 +52,7 @@ export function NowPlayingPanel({ entries }: { entries: DashboardNowPlayingEntry
                 {rest.map((entry) => (
                   <li key={entry.branchId} className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-                        <Music2 className="size-4" />
-                      </span>
+                      <Cover src={entry.track.thumbnailUrl ?? undefined} title={entry.track.title} sizes="44px" className="size-11 shrink-0 rounded-lg" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">
                           {entry.track.title}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { formatKes } from "@/components/business/advertisements/format";
+import { RoutePoster } from "@/components/business/visual/route-poster";
 import { routeLabel } from "@/lib/transport/fleet-rules";
 import type { FleetVehicle } from "@/lib/transport/types";
 import { cn } from "@/lib/utils";
@@ -41,12 +42,17 @@ export function FleetTable({ vehicles, revenue }: { vehicles: FleetVehicle[]; re
           {vehicles.map((v) => (
             <tr key={v.branchId} className="hover:bg-muted/40">
               <td className="px-4 py-3">
-                <Link href={`/business/fleet/${v.slug}`} className="font-medium text-foreground hover:underline">{v.name}</Link>
-                <p className="text-xs text-muted-foreground">{v.vehicleType}, {v.seats} seats</p>
+                <div className="flex items-center gap-3">
+                  <RoutePoster small code={v.route?.code ?? null} className="size-11 shrink-0" />
+                  <div>
+                    <Link href={`/business/fleet/${v.slug}`} className="font-medium text-foreground hover:underline">{v.name}</Link>
+                    <p className="text-xs text-muted-foreground">{v.vehicleType}, {v.seats} seats</p>
+                  </div>
+                </div>
               </td>
               <td className="px-4 py-3 text-muted-foreground">{v.route ? routeLabel(v.route) : "No route"}</td>
               <td className="px-4 py-3"><ScreenStatus vehicle={v} /></td>
-              <td className="max-w-52 truncate px-4 py-3 text-muted-foreground">{v.nowPlaying ?? "Nothing playing"}</td>
+              <td className="max-w-52 truncate px-4 py-3 text-muted-foreground">{v.nowPlaying?.title ?? "Nothing playing"}</td>
               <td className="px-4 py-3 text-right font-mono tabular-nums">{v.onBoard}</td>
               <td className="px-4 py-3 text-right font-mono tabular-nums">{v.passengersToday}</td>
               {revenue && <td className="px-4 py-3 text-right font-mono tabular-nums">{formatKes(revenue[v.branchId] ?? 0)}</td>}

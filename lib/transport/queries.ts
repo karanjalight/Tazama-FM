@@ -73,7 +73,7 @@ export async function listFleet(viewer: BusinessViewer): Promise<FleetVehicle[]>
     screensOnline: s.onlineDeviceCount,
     lastSeenAt: s.lastSeenAt,
     // A switched-off screen leaves its last song in the database.
-    nowPlaying: s.isPlaying && s.onlineDeviceCount > 0 ? (s.nowPlaying?.title ?? null) : null,
+    nowPlaying: s.isPlaying && s.onlineDeviceCount > 0 ? s.nowPlaying : null,
     onBoard: onBoard.get(s.branch.id) ?? 0,
     passengersToday: today.byBranch[s.branch.id] ?? 0,
   }));

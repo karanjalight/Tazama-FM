@@ -81,7 +81,8 @@ export function Logo({
 }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
-      <Image src="/brand/logo.png" alt="Tazama" className="lg:h-14 h-9 w-auto dark:invert object-contain" width={98} height={98} />
+      <Image src="/brand/logo.png" alt="Tazama" className="lg:h-14 h-9 w-auto dark:hidden object-contain" width={98} height={98} />
+      <Image src="/brand/logo-on-dark.png" alt="Tazama" className="lg:h-14 h-9 w-auto hidden dark:block object-contain" width={98} height={98} />
     </span>
   );
 }

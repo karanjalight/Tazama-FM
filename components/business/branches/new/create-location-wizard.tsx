@@ -250,7 +250,7 @@ export function CreateLocationWizard({ businessName }: { businessName: string })
       </div>
 
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{heading.title}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">{heading.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{heading.subtitle(locationName)}</p>
       </header>
 

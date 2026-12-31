@@ -24,7 +24,7 @@ export default async function RoutesPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Routes</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Routes</h1>
         <p className="mt-1 text-sm text-muted-foreground">Passenger totals follow each vehicle&apos;s current route.</p>
       </header>
       <RoutesWorkspace routes={rows} canEdit={viewer.role !== "manager"} />

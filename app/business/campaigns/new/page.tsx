@@ -19,7 +19,7 @@ export default async function NewCampaignPage() {
   const [rooms, ads] = await Promise.all([listNetworkRooms(), listContentItems(viewer.businessId, { purpose: "ad_creative" })]);
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground">New campaign</h1>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">New campaign</h1>
       {rooms.length ? (
         <CampaignBuilder
           rooms={rooms}

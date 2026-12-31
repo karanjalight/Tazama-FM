@@ -186,7 +186,7 @@ export function CreateScheduleWizard({
       </div>
 
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Create Schedule</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Create Schedule</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Plan and automate content, playlists and advertisements — layered on top of your Audio Zones.
         </p>

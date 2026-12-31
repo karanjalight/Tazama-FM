@@ -15,7 +15,7 @@ export function InventoryWorkspace({ businessId, inventory }: { businessId: stri
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Advertising Inventory</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Advertising Inventory</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Every screen you own is ad space. See what&apos;s booked, switch ads off where they don&apos;t belong, and set each
           screen&apos;s rate. Screens without their own CPM use {formatKes(inventory.defaultCpm)}.

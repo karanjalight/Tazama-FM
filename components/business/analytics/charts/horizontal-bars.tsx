@@ -13,7 +13,7 @@ export function HorizontalBars({
   const max = Math.max(1, ...items.map((i) => i.value));
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {items.map((item) => {
         const pct = Math.round((item.value / max) * 100);
         const Comp = onSelect ? "button" : "div";
@@ -24,7 +24,7 @@ export function HorizontalBars({
             onClick={onSelect ? () => onSelect(item.id) : undefined}
             className={cn("block w-full text-left", onSelect && "cursor-pointer")}
           >
-            <div className="mb-1 flex items-center justify-between text-xs">
+            <div className="mb-1 flex items-center justify-between text-sm">
               <span className="font-medium text-foreground">{item.name}</span>
               <span className="font-mono text-muted-foreground">{formatValue ? formatValue(item.value) : item.value.toLocaleString()}</span>
             </div>

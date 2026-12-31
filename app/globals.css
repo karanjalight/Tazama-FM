@@ -116,6 +116,44 @@
   --section-alt: #101012;
 }
 
+/* ---- Business dashboards ----
+   Scoped with :has() on the root, so dialogs and menus portalled to <body>
+   match the page. The accent replaces violet, which these screens use for
+   charts, selected states and progress. */
+:root:has([data-business-shell]) {
+  --background: #f6f4f1;
+  --muted: #efece7;
+  --secondary: #efece7;
+  --accent: #efece7;
+  --muted-foreground: #6b6660;
+  --border: #e6e2dc;
+  --input: #ddd8d0;
+  --radius: 0.8rem;
+
+  /* 200-400 are only used for text, so they darken on light surfaces. */
+  --color-violet-200: #8f2f10;
+  --color-violet-300: #a5370f;
+  --color-violet-400: #bd4212;
+  --color-violet-500: #ef5a28;
+  --color-violet-600: #c42a25;
+  --color-violet-700: #a82420;
+}
+:root.dark:has([data-business-shell]) {
+  --background: #000000;
+  --card: #131315;
+  --popover: #1a1a1d;
+  --muted: #202023;
+  --secondary: #202023;
+  --accent: #202023;
+  --muted-foreground: #a1a1aa;
+  --border: rgba(255, 255, 255, 0.07);
+  --input: rgba(255, 255, 255, 0.12);
+
+  --color-violet-200: #ffd0bf;
+  --color-violet-300: #ffb199;
+  --color-violet-400: #ff8a62;
+}
+
 @layer base {
   * {
     @apply border-border;

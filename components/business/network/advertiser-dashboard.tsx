@@ -1,12 +1,16 @@
 import Link from "next/link";
-import { BusFront, Clapperboard, Coins, Eye, Radio, Store } from "lucide-react";
+import { Clapperboard, Coins, Eye, MonitorPlay } from "lucide-react";
 
 import { formatCount, formatKes } from "@/components/business/advertisements/format";
-import { DayBars } from "@/components/business/day-bars";
-import { CampaignList } from "@/components/business/network/campaign-list";
+import { DayChart } from "@/components/business/day-chart";
+import { CampaignTiles } from "@/components/business/network/campaign-tiles";
+import { CreativePreview } from "@/components/business/network/creative-preview";
 import { NetworkSetupNeeded } from "@/components/business/network/network-setup-needed";
 import { StatTile, type StatItem } from "@/components/business/stat-tile";
-import { buttonVariants } from "@/components/ui/button";
+import { HeroPanel, heroButton } from "@/components/business/visual/hero-panel";
+import { MatatuArt, heroMatatu } from "@/components/business/visual/matatu-art";
+import { ScreenArt } from "@/components/business/visual/screen-art";
+import { cn } from "@/lib/utils";
 import type { BusinessViewer } from "@/lib/business/types";
 import { fillDays, getCampaignsReport, isNetworkReady, listNetworkCampaigns, listNetworkRooms, sumLedger } from "@/lib/network/queries";
 
@@ -24,49 +28,60 @@ export async function AdvertiserDashboard({ viewer }: { viewer: BusinessViewer }
   const count = (status: string) => campaigns.filter((c) => c.status === status).length;
   const waiting = count("Waiting for approval");
 
+  const live = campaigns.filter((c) => c.status === "Live");
+  // Lead with an ad that's running, then the newest one that has a picture.
+  const featured = live.find((c) => c.creative?.url) ?? campaigns.find((c) => c.creative?.url);
+  const bookable = screens("vehicle") + screens("venue");
+
   const stats: StatItem[] = [
-    { key: "live", label: "Live campaigns", value: formatCount(count("Live")), sublabel: waiting ? `${waiting} waiting for approval` : undefined, icon: Radio, color: "emerald" },
-    { key: "plays", label: "Plays", value: formatCount(recent.plays), sublabel: `Last ${DAYS} days`, icon: Clapperboard, color: "rose" },
+    { key: "plays", label: "Plays", value: formatCount(recent.plays), sublabel: `Last ${DAYS} days`, icon: Clapperboard, color: "violet" },
     { key: "views", label: "Est. views", value: formatCount(recent.views), sublabel: `Last ${DAYS} days`, icon: Eye, color: "blue" },
     { key: "spend", label: "Est. cost", value: formatKes(recent.cost), sublabel: `Last ${DAYS} days`, icon: Coins, color: "amber" },
-    { key: "vehicles", label: "Vehicle screens you can book", value: formatCount(screens("vehicle")), icon: BusFront, color: "violet" },
-    { key: "venues", label: "Venue screens you can book", value: formatCount(screens("venue")), icon: Store, color: "violet" },
+    { key: "screens", label: "Screens you can book", value: formatCount(bookable), sublabel: `${formatCount(screens("vehicle"))} in vehicles, ${formatCount(screens("venue"))} in venues`, icon: MonitorPlay, color: "emerald" },
   ];
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your advertising</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{viewer.businessName}</p>
-        </div>
-        {viewer.role !== "manager" && (
-          <Link href="/business/campaigns/new" className={buttonVariants({ variant: "brand", size: "lg" })}>New campaign</Link>
+      <div className={cn("grid gap-6", campaigns.length > 0 && "xl:grid-cols-[minmax(0,1fr)_23rem]")}>
+        <HeroPanel
+          eyebrow={viewer.businessName}
+          title="Your advertising"
+          text={
+            campaigns.length
+              ? live.length
+                ? `${formatCount(live.length)} live ${live.length === 1 ? "campaign" : "campaigns"} on screens in vehicles and venues.`
+                : "Nothing is live right now."
+              : "Upload an ad, choose the routes or places it should reach, and set a budget. You see the people and the cost before you send it."
+          }
+          action={viewer.role !== "manager" && <Link href="/business/campaigns/new" className={heroButton}>New campaign</Link>}
+          meta={waiting > 0 && `${formatCount(waiting)} waiting for approval`}
+          art={
+            featured ? (
+              <ScreenArt className="absolute top-1/2 left-1/2 w-[78%] max-w-md -translate-1/2 @2xl:left-[46%] @2xl:w-[92%] @2xl:max-w-none">
+                <CreativePreview creative={featured.creative} className="size-full rounded-none border-0" />
+              </ScreenArt>
+            ) : (
+              <MatatuArt code="AD" className={heroMatatu} />
+            )
+          }
+        />
+        {campaigns.length > 0 && (
+          <DayChart title="Views" noun="est. views" days={days.map((d) => ({ date: d.key, value: d.views }))} total={recent.views} />
         )}
-      </header>
+      </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((stat, i) => <StatTile key={stat.key} stat={stat} delayMs={i * 40} />)}
       </div>
 
-      {campaigns.length === 0 ? (
-        <section className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-base font-semibold text-foreground">Put your first ad on screens</h2>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Upload an ad, choose the routes or places it should reach, and set a budget. You see the people and the cost before you send it.
-          </p>
+      {campaigns.length > 0 && (
+        <section className="pt-2">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-xl font-bold tracking-tight text-foreground">Campaigns</h2>
+            <Link href="/business/campaigns" className="text-sm font-medium text-muted-foreground hover:text-foreground">See all {campaigns.length}</Link>
+          </div>
+          <CampaignTiles campaigns={campaigns.slice(0, 6)} totals={report.campaigns} />
         </section>
-      ) : (
-        <>
-          <DayBars title="Views" noun="est. views" days={days.map((d) => ({ date: d.key, value: d.views }))} total={recent.views} />
-          <section className="space-y-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-base font-semibold text-foreground">Campaigns</h2>
-              {campaigns.length > 5 && <Link href="/business/campaigns" className="text-sm font-medium text-muted-foreground hover:text-foreground">See all {campaigns.length}</Link>}
-            </div>
-            <CampaignList campaigns={campaigns.slice(0, 5)} totals={report.campaigns} />
-          </section>
-        </>
       )}
     </div>
   );

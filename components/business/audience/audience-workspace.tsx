@@ -50,7 +50,7 @@ export function AudienceWorkspace() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Audience Insights</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Audience Insights</h1>
           <p className="mt-1 text-sm text-muted-foreground">Understand aggregate audience activity across your Tazama network.</p>
         </div>
         <Select value={filters.dateRange} onValueChange={updateDateRange} items={DATE_RANGES} className="h-9 w-40 rounded-lg text-sm" />

@@ -1,4 +1,5 @@
 /** Shared transport types. Safe on client + server. */
+import type { RoomTrack } from "@/lib/rooms/types";
 import type { GenreVotes } from "@/lib/transport/shared-playlist";
 
 export interface TransportRoute {
@@ -24,7 +25,7 @@ export interface FleetVehicle extends Vehicle {
   screens: number;
   screensOnline: number;
   lastSeenAt: string | null;
-  nowPlaying: string | null;
+  nowPlaying: RoomTrack | null;
   onBoard: number;
   passengersToday: number;
 }

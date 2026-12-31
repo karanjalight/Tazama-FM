@@ -60,7 +60,7 @@ export default async function AudioZonesPage({
       </div>
 
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Audio Zones</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Audio Zones</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Control what plays, where, and how loud — group rooms into audio zones with their own
           volume, daily schedule, and default playlist.

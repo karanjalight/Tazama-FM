@@ -44,7 +44,7 @@ export default async function SchedulesPage({ params }: { params: Promise<{ id: 
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Schedules</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Schedules</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Plan and automate content and playlists — layered on top of your Audio Zones.
           </p>

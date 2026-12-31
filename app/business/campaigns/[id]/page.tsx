@@ -7,7 +7,7 @@ import { z } from "zod";
 import { EstimateInfo } from "@/components/business/advertisements/estimate-info";
 import { formatClock, formatCount, formatKes, formatShortDate } from "@/components/business/advertisements/format";
 import { HorizontalBars } from "@/components/business/analytics/charts/horizontal-bars";
-import { DayBars } from "@/components/business/day-bars";
+import { DayChart } from "@/components/business/day-chart";
 import { CampaignControls } from "@/components/business/network/campaign-controls";
 import { CreativePreview } from "@/components/business/network/creative-preview";
 import { NetworkStatusPill } from "@/components/business/network/network-status-pill";
@@ -50,7 +50,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link href="/business/campaigns" className="text-sm font-medium text-muted-foreground hover:text-foreground">Campaigns</Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">{campaign.name}</h1>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">{campaign.name}</h1>
           <div className="mt-2"><NetworkStatusPill status={campaign.status} /></div>
         </div>
         {viewer.role !== "manager" && running && !over && <CampaignControls id={campaign.id} paused={campaign.stored === "paused"} />}
@@ -95,7 +95,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           </section>
           {total.plays > 0 && (
             <>
-              <DayBars title="Views by day" noun="est. views" days={days.map((d) => ({ date: d.key, value: d.views }))} total={sumLedger(days).views} />
+              <DayChart title="Views by day" noun="est. views" days={days.map((d) => ({ date: d.key, value: d.views }))} total={sumLedger(days).views} />
               <section className={CARD}>
                 <h2 className="mb-4 text-base font-semibold text-foreground">Best hours</h2>
                 <HorizontalBars

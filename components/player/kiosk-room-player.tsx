@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Play, Pause, SkipForward, Volume2, VolumeX, Radio, Loader2 } from "lucide-react";
+import { Play, Pause, SkipForward, Volume2, VolumeX, Loader2 } from "lucide-react";
 
 import { useYouTube } from "@/lib/rooms/use-youtube";
 import { useRoomFollower } from "@/lib/rooms/use-room-follower";
@@ -29,6 +29,8 @@ import { pairChannelName, type PlaybackPayload, type ReactionPayload } from "@/l
 import type { RoomPlayback, RoomTrack, RoomViewer } from "@/lib/rooms/types";
 import type { ActiveAdSnapshot } from "@/lib/business/ad-types";
 import { adShowsOnPlayer } from "@/lib/business/ad-scheduling";
+import { Equalizer } from "@/components/brand/equalizer";
+import { Cover } from "@/components/cover";
 import { cn } from "@/lib/utils";
 
 /** How often the kiosk asks whether an active Schedule now covers this room
@@ -954,14 +956,15 @@ export function KioskRoomPlayer({
         tabIndex={-1}
       />
 
-      {/* Waiting state when the host hasn't started anything yet. */}
-      {!nowPlaying && (
-        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-center">
+      {/* Waiting state when nothing has started yet (the tap prompt below
+          covers this until sound is on). */}
+      {!nowPlaying && started && (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-[radial-gradient(circle_at_70%_20%,#d9481c,#3a1208_55%,#000)] p-10 text-center">
           <div>
-            <Radio className="mx-auto size-10 text-white/40" />
-            <p className="mt-4 text-xl font-semibold">{room.name}</p>
-            <p className="mt-1 text-sm text-white/50">
-              Waiting for {hostName ?? "the host"} to start the music…
+            <Equalizer bars={6} className="h-16 gap-2" barClassName="w-2.5 bg-white" />
+            <p className="mt-8 text-4xl font-bold tracking-tight sm:text-6xl">{room.name}</p>
+            <p className="mt-3 text-lg text-white/75">
+              {room.isBranch ? "Finding the next song" : `Waiting for ${hostName ?? "the host"} to start the music`}
             </p>
           </div>
         </div>
@@ -1073,20 +1076,33 @@ export function KioskRoomPlayer({
 
       {/* One-tap "Tap for sound" overlay (video plays muted + in sync behind it). */}
       {!started && (
-        <div className="absolute inset-0 z-30 grid place-items-center bg-black/55 backdrop-blur-[2px]">
+        <div className="absolute inset-0 z-30 overflow-hidden bg-[radial-gradient(circle_at_75%_15%,#d9481c,#3a1208_55%,#000)]">
+          {nowPlaying && (
+            <>
+              <Cover src={nowPlaying.thumbnailUrl ?? undefined} title={nowPlaying.title} sizes="100vw" className="absolute inset-0 aspect-auto size-full scale-125 rounded-none blur-3xl" />
+              <div className="absolute inset-0 bg-black/55" />
+            </>
+          )}
           <button
             type="button"
             autoFocus
             onClick={enableSound}
             aria-label="Tap for sound"
-            className="group flex flex-col items-center gap-5 rounded-full px-10 py-10 outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="group absolute inset-0 flex size-full flex-col items-center justify-center gap-10 p-8 text-center outline-none sm:flex-row sm:justify-start sm:gap-[5vw] sm:p-[7vw] sm:text-left"
           >
-            <span className="grid size-24 place-items-center rounded-full bg-white text-black transition-transform group-hover:scale-105 group-focus-visible:scale-105 sm:size-28">
-              <Volume2 className="size-11" />
-            </span>
-            <span className="text-xl font-semibold sm:text-2xl">Tap for sound</span>
-            <span className="text-sm text-white/55">
-              {nowPlaying ? "Playing live with the room" : room.name}
+            {nowPlaying && (
+              <Cover src={nowPlaying.thumbnailUrl ?? undefined} title={nowPlaying.title} sizes="40vw" className="w-[min(34vw,46vh)] shrink-0 rounded-[2rem] shadow-2xl" />
+            )}
+            <span className="min-w-0">
+              <span className="block text-lg font-medium text-white/80 sm:text-2xl">{room.name}</span>
+              <span className="mt-3 line-clamp-3 block text-4xl leading-[1.08] font-bold tracking-tight text-balance sm:text-6xl">
+                {nowPlaying?.title ?? "Your screen is ready"}
+              </span>
+              {nowPlaying?.artist && <span className="mt-3 block text-lg text-white/80 sm:text-2xl">{nowPlaying.artist}</span>}
+              <span className="mt-9 inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-lg font-semibold text-black transition-transform group-hover:scale-105 group-focus-visible:ring-4 group-focus-visible:ring-white/40 sm:text-xl">
+                <Volume2 className="size-6" />
+                Tap for sound
+              </span>
             </span>
           </button>
         </div>

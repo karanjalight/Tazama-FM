@@ -21,7 +21,7 @@ export default async function CampaignsPage() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Campaigns</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Campaigns</h1>
         {viewer.role !== "manager" && (
           <Link href="/business/campaigns/new" className={buttonVariants({ variant: "brand", size: "lg" })}>New campaign</Link>
         )}

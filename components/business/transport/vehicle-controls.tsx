@@ -47,7 +47,7 @@ export function VehicleScreens({ vehicle, roomId, devices }: { vehicle: Vehicle;
               <p className="text-sm text-muted-foreground">{STATUS[d.status]}</p>
             </div>
             {d.pairingCode ? (
-              <span className="font-mono text-2xl font-semibold tracking-widest text-foreground">{d.pairingCode}</span>
+              <span className="rounded-xl bg-muted px-4 py-2 font-mono text-2xl font-semibold tracking-widest text-foreground">{d.pairingCode}</span>
             ) : (
               <Button
                 variant="outline"

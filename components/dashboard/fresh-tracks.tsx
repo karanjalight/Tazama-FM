@@ -58,7 +58,7 @@ export function FreshTracks({ initial }: { initial: Track[] }) {
   return (
     <section className="space-y-4">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">
           New on Tazama
         </h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
@@ -66,7 +66,7 @@ export function FreshTracks({ initial }: { initial: Track[] }) {
         </p>
       </header>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="-mx-2 grid grid-cols-2 gap-y-2 sm:-mx-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
         {shown.map((track, i) => (
           <Reveal key={track.id} delay={(i % BATCH) * 0.035}>
             <TrackCard

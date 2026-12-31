@@ -26,7 +26,7 @@ export function LiveRoomCard({
       href={`/rooms/${room.slug}`}
       aria-label={`${room.name} — live, hosted by ${room.hostName}`}
       className={cn(
-        "group relative block w-72 shrink-0 overflow-hidden rounded-3xl border border-border bg-card shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift sm:w-80 dark:shadow-none dark:hover:border-white/20",
+        "group relative block w-72 shrink-0 overflow-hidden rounded-2xl bg-card transition-colors duration-300 hover:bg-muted",
         className,
       )}
     >
@@ -77,7 +77,7 @@ export function LiveRoomCard({
           {room.name}
         </h3>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">
-          host · {room.hostName}
+          Hosted by {room.hostName}
         </p>
         {room.genres.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">

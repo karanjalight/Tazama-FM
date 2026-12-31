@@ -23,7 +23,7 @@ export async function RoomsSection() {
       <section className="space-y-3.5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">
               Your Rooms
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -48,7 +48,7 @@ export async function RoomsSection() {
         <section className="space-y-3.5">
           <div className="flex items-end justify-between gap-4">
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-foreground">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">
                 Live now
               </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">

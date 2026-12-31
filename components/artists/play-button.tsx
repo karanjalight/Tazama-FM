@@ -12,10 +12,13 @@ import type { Track } from "@/lib/tracks";
 export function PlayButton({
   tracks,
   size = "lg",
+  label,
   className,
 }: {
   tracks: Track[];
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
+  /** Names what it plays, where the page has several of these. */
+  label?: string;
   className?: string;
 }) {
   const { currentTrack, isPlaying, play, togglePlay } = usePlayer();
@@ -37,10 +40,10 @@ export function PlayButton({
       type="button"
       onClick={handleClick}
       disabled={disabled}
-      aria-label={playingThis ? "Pause" : "Play"}
+      aria-label={[playingThis ? "Pause" : "Play", label].filter(Boolean).join(" ")}
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-play text-black shadow-lg shadow-play/30 transition-transform hover:scale-105 hover:bg-play-strong active:scale-95 disabled:opacity-40 disabled:hover:scale-100",
-        size === "lg" ? "size-14" : "size-12",
+        "grid shrink-0 place-items-center rounded-full bg-play text-black shadow-lg shadow-play/30 transition hover:scale-105 hover:bg-play-strong active:scale-95 disabled:opacity-40 disabled:hover:scale-100",
+        { sm: "size-10", md: "size-12", lg: "size-14" }[size],
         className,
       )}
     >

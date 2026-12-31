@@ -68,7 +68,7 @@ export function GenreTracks({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    <div className="-mx-2 grid grid-cols-2 gap-y-2 sm:-mx-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
       {loading && tracks.length === 0
         ? Array.from({ length: 12 }).map((_, i) => (
             <TrackCardSkeleton key={i} fill />

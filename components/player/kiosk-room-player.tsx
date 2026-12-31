@@ -1095,7 +1095,7 @@ export function KioskRoomPlayer({
             )}
             <span className="min-w-0">
               <span className="block text-lg font-medium text-white/80 sm:text-2xl">{room.name}</span>
-              <span className="mt-3 line-clamp-3 block text-4xl leading-[1.08] font-bold tracking-tight text-balance sm:text-6xl">
+              <span className="mt-3 line-clamp-3 block pb-1 text-4xl leading-[1.08] font-bold tracking-tight text-balance sm:text-6xl">
                 {nowPlaying?.title ?? "Your screen is ready"}
               </span>
               {nowPlaying?.artist && <span className="mt-3 block text-lg text-white/80 sm:text-2xl">{nowPlaying.artist}</span>}

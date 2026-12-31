@@ -23,10 +23,7 @@ export default async function BrowsePage() {
   return (
     <div className="mx-auto space-y-10">
       <header>
-        <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-          Discover
-        </p>
-        <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           Browse
         </h1>
         <p className="mt-1.5 text-[15px] text-muted-foreground">
@@ -70,7 +67,7 @@ export default async function BrowsePage() {
       {d.genres.length > 0 && (
         <section className="space-y-3.5">
           <SectionHeader title="Browse by genre" subtitle="Dive into a sound" />
-          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {d.genres.map((g) => (
               <GenreTile
                 key={g.value}
@@ -111,7 +108,7 @@ function SectionHeader({
 }) {
   return (
     <div>
-      <h2 className="text-xl font-semibold tracking-tight text-foreground">
+      <h2 className="text-2xl font-bold tracking-tight text-foreground">
         {title}
       </h2>
       {subtitle && (

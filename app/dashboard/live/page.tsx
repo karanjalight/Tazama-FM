@@ -30,28 +30,27 @@ export default async function LivePage() {
     <div className="mx-auto space-y-9">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs tracking-wider text-brand uppercase">
-            <Radio className="size-3.5" />
-            Live now
-          </p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Live
           </h1>
           <p className="mt-1.5 text-[15px] text-muted-foreground">
             Public hangouts playing across Tazama right now.
           </p>
         </div>
-        <CreateRoomButton
-          accountType={viewer.accountType}
-          currentPlan={viewer.plan}
-          origin={origin}
-          className="w-auto px-5"
-        />
+        {/* The top bar has this button on larger screens. */}
+        <div className="md:hidden">
+          <CreateRoomButton
+            accountType={viewer.accountType}
+            currentPlan={viewer.plan}
+            origin={origin}
+            className="w-auto px-5"
+          />
+        </div>
       </header>
 
       {myLive.length > 0 && (
         <section className="space-y-3.5">
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Your live rooms
           </h2>
           <div className="flex flex-wrap gap-4">
@@ -64,7 +63,7 @@ export default async function LivePage() {
 
       <section className="space-y-3.5">
         {myLive.length > 0 && (
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Across Tazama
           </h2>
         )}

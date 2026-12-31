@@ -25,26 +25,26 @@ export default async function PlaylistsPage() {
     <div className="space-y-6">
       <header className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Your playlists
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Sets you’ve saved from the concierge.
           </p>
         </div>
-        <Button variant="brand" size="sm" render={<Link href="/dashboard/chat" />}>
+        <Button variant="brand" size="pill" render={<Link href="/dashboard/chat" />}>
           <Sparkles className="size-4" /> New from concierge
         </Button>
       </header>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="-mx-3 grid grid-cols-2 gap-y-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {/* Liked Songs is a pinned, built-in system playlist. */}
         <LikedSongsTile count={likedIds.length} />
         {playlists.map((p) => (
           <Link
             key={p.id}
             href={`/dashboard/playlists/${p.id}`}
-            className="group rounded-xl p-2 transition-colors hover:bg-muted/60"
+            className="group rounded-xl p-3 transition-colors hover:bg-card"
           >
             <Cover
               title={p.name}

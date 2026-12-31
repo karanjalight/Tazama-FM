@@ -12,10 +12,13 @@ import { PlayerProvider } from "@/components/player/player-provider";
 import { NowPlayingPanel } from "@/components/player/now-playing-panel";
 import { LikesProvider } from "@/components/likes/likes-provider";
 import { NotificationProvider } from "@/components/notifications/notification-provider";
+import { CreateRoomButton } from "@/components/dashboard/create-room-button";
+import { DarkByDefault } from "@/components/dark-by-default";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { listLikedIds } from "@/lib/likes/store";
 import { getPlanForAccount } from "@/lib/billing/subscription";
+import { listPlaylists } from "@/lib/playlists/store";
 import { getOrigin } from "@/lib/origin";
 
 export default async function DashboardLayout({
@@ -27,11 +30,12 @@ export default async function DashboardLayout({
   if (!profile) redirect("/login");
   if (!profile.onboardingComplete) redirect("/onboarding");
 
-  // Needed by the sidebar's "Create a room" wizard (plan gating + share URLs).
-  const [currentPlan, origin, likedIds] = await Promise.all([
+  // The plan and origin are for the "Create a room" wizard (plan gating + share URLs).
+  const [currentPlan, origin, likedIds, playlists] = await Promise.all([
     getPlanForAccount(profile.id),
     getOrigin(),
     listLikedIds(profile.id),
+    listPlaylists(profile.id),
   ]);
 
   const isBusiness = profile.accountType === "business";
@@ -42,23 +46,26 @@ export default async function DashboardLayout({
     ? (profile.business?.industry ?? "Business")
     : "Individual";
 
+  const profileMenu = (
+    <ProfileMenu
+      name={displayName}
+      secondary={secondary}
+      email={profile.email}
+      accountType={profile.accountType}
+      avatarKey={profile.avatarKey}
+      variant="compact"
+    />
+  );
+
   return (
     <LikesProvider initialLikedIds={likedIds}>
     <PlayerProvider>
       <NotificationProvider viewerId={profile.id}>
-      <div className="min-h-svh bg-background text-foreground">
-        <Sidebar
-          name={displayName}
-          secondary={secondary}
-          email={profile.email}
-          accountType={profile.accountType}
-          avatarKey={profile.avatarKey}
-          currentPlan={currentPlan}
-          origin={origin}
-        />
+      <div data-listener-shell className="min-h-svh bg-background text-foreground md:h-svh md:min-h-0 md:overflow-hidden md:bg-(--canvas)">
+        <DarkByDefault />
+        <Sidebar likedCount={likedIds.length} playlists={playlists} genres={profile.genrePreferences} />
 
-      <div className="md:pl-64">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background/85 px-4 backdrop-blur-xl md:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-background/85 px-4 backdrop-blur-xl md:hidden">
           <div className="flex items-center gap-1.5">
             <MobileSidebar
               name={displayName}
@@ -74,19 +81,26 @@ export default async function DashboardLayout({
           </div>
           <div className="flex items-center gap-1">
             <ThemeToggle className="text-muted-foreground hover:bg-muted hover:text-foreground" />
-            <ProfileMenu
-              name={displayName}
-              secondary={secondary}
-              email={profile.email}
-              accountType={profile.accountType}
-              avatarKey={profile.avatarKey}
-              variant="compact"
-            />
+            {profileMenu}
           </div>
         </header>
 
-        <DashboardMain>{children}</DashboardMain>
-      </div>
+        <DashboardMain
+          actions={
+            <>
+              <CreateRoomButton
+                accountType={profile.accountType}
+                currentPlan={currentPlan}
+                origin={origin}
+                className="h-10 w-auto rounded-full px-4"
+              />
+              <ThemeToggle className="rounded-full bg-muted text-foreground hover:bg-foreground/15" />
+              {profileMenu}
+            </>
+          }
+        >
+          {children}
+        </DashboardMain>
 
         <NowPlayingBar />
         <NowPlayingPanel />

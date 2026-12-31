@@ -6,19 +6,13 @@ export const metadata: Metadata = {
   title: "Search",
 };
 
-export default function SearchPage() {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const { q } = await searchParams;
+  const initialQuery = typeof q === "string" ? q.slice(0, 200) : "";
   return (
-    <div className="mx-auto  space-y-6">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          Search
-        </h1>
-        <p className="mt-1.5 text-[15px] text-muted-foreground">
-          Find a song to play or a room to join.
-        </p>
-      </header>
-
-      <SearchExperience />
+    <div className="space-y-6">
+      <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Search</h1>
+      <SearchExperience key={initialQuery} initialQuery={initialQuery} />
     </div>
   );
 }

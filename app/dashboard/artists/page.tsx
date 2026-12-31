@@ -15,10 +15,7 @@ export default async function ArtistsPage() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-          Discover
-        </p>
-        <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           Artists
         </h1>
         <p className="mt-1.5 text-[15px] text-muted-foreground">
@@ -32,7 +29,7 @@ export default async function ArtistsPage() {
       {roster.length > 0 ? (
         <section className="space-y-3.5">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">
               Artists to discover
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">

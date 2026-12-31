@@ -21,7 +21,7 @@ export function ArtistHero({
   const [following, setFollowing] = React.useState(false);
 
   return (
-    <header className="relative -mx-4 -mt-6 px-4 pt-6 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+    <header className="relative isolate -mx-4 -mt-4 overflow-hidden px-4 pt-4 sm:-mx-6 sm:px-6 md:-mt-18 md:pt-18 lg:-mx-8 lg:px-8">
       <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
         {artist.image && (
           <div
@@ -44,7 +44,7 @@ export function ArtistHero({
             <BadgeCheck className="size-4 text-sky-400" />
             Verified Artist
           </p>
-          <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-6xl">
+          <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-balance sm:text-7xl">
             {artist.name}
           </h1>
           <p className="mt-3 text-sm text-white/85">

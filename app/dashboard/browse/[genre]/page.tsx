@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 
+import { PlayButton } from "@/components/artists/play-button";
+import { Cover } from "@/components/cover";
+import { MusicHeader } from "@/components/music-header";
+import { posterGradient } from "@/lib/poster-colors";
 import { GenreTracks } from "@/components/browse/genre-tracks";
 import { getGenre, GENRE_VALUES } from "@/lib/genres";
 import { getCachedTracksByGenre } from "@/lib/tracks";
@@ -29,28 +31,18 @@ export default async function GenrePage({
   const { genre } = await params;
   if (!GENRE_VALUES.includes(genre)) notFound();
 
-  const meta = getGenre(genre);
+  const label = getGenre(genre)?.label ?? genre;
   const initial = await getCachedTracksByGenre(genre, 24);
 
   return (
-    <div className="mx-auto space-y-7">
-      <header className="space-y-3">
-        <Link
-          href="/dashboard/browse"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          Browse
-        </Link>
-        <div>
-          <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-            Genre
-          </p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            {meta?.label ?? genre}
-          </h1>
-        </div>
-      </header>
+    <div className="space-y-4">
+      <MusicHeader
+        background={posterGradient(genre)}
+        art={<Cover title={label} src={initial[0]?.thumbnailUrl ?? undefined} sizes="224px" className="rounded-lg" />}
+        kind="Genre"
+        title={<h1>{label}</h1>}
+        actions={initial.length > 0 && <PlayButton tracks={initial} />}
+      />
 
       <GenreTracks genre={genre} initial={initial} />
     </div>

@@ -15,6 +15,8 @@ import {
 import { toast } from "sonner";
 
 import { Cover } from "@/components/cover";
+import { MusicHeader } from "@/components/music-header";
+import { posterGradient } from "@/lib/poster-colors";
 import { Button } from "@/components/ui/button";
 import { usePlayer } from "@/components/player/player-provider";
 import { addToQueue } from "@/app/rooms/actions";
@@ -197,20 +199,13 @@ export function PlaylistEditor({
   }
 
   return (
-    <div className="mx-auto  space-y-6">
-      {/* Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <Cover
-          title={name}
-          src={tracks[0] ? ytThumb(tracks[0].videoId) : undefined}
-          sizes="160px"
-          className="size-36 shrink-0 rounded-xl sm:size-40"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Playlist
-          </p>
-          {editingName ? (
+    <div className="space-y-4">
+      <MusicHeader
+        background={tracks[0] ? `url(${JSON.stringify(ytThumb(tracks[0].videoId))})` : posterGradient(playlist.id)}
+        art={<Cover title={name} src={tracks[0] ? ytThumb(tracks[0].videoId) : undefined} sizes="224px" className="rounded-lg" />}
+        kind="Playlist"
+        title={
+          editingName ? (
             <input
               autoFocus
               value={name}
@@ -223,27 +218,23 @@ export function PlaylistEditor({
                   setEditingName(false);
                 }
               }}
-              className="mt-1 w-full bg-transparent font-heading text-3xl font-bold tracking-tight text-foreground outline-none"
+              aria-label="Playlist name"
+              className="w-full bg-transparent outline-none"
             />
           ) : (
-            <button
-              type="button"
-              onClick={() => setEditingName(true)}
-              className="mt-1 block max-w-full truncate text-left font-heading text-3xl font-bold tracking-tight text-foreground hover:opacity-80"
-              title="Rename"
-            >
-              {name}
-            </button>
-          )}
-          <p className="mt-2 text-sm text-muted-foreground">
-            {tracks.length} {tracks.length === 1 ? "song" : "songs"}
-            {playlist.mood ? ` · ${playlist.mood}` : ""}
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <h1>
+              <button type="button" onClick={() => setEditingName(true)} className="max-w-full text-left break-words hover:opacity-80" title="Rename">
+                {name}
+              </button>
+            </h1>
+          )
+        }
+        detail={`${tracks.length} ${tracks.length === 1 ? "song" : "songs"}${playlist.mood ? ` · ${playlist.mood}` : ""}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
             <Button
-              variant="brand"
-              size="pill"
+              size="xl"
+              className="bg-play text-black hover:bg-play-strong"
               onClick={playAll}
               disabled={!tracks.length || busyAll}
             >
@@ -256,14 +247,14 @@ export function PlaylistEditor({
             </Button>
             <Button
               variant="outline"
-              size="sm"
+              size="pill"
               onClick={() => setShowSearch((s) => !s)}
             >
               <Plus className="size-4" /> Add tracks
             </Button>
             <Button
               variant={confirmDel ? "destructive" : "ghost"}
-              size="sm"
+              size="pill"
               onClick={onDelete}
               onMouseLeave={() => setConfirmDel(false)}
             >
@@ -271,8 +262,8 @@ export function PlaylistEditor({
               {confirmDel ? "Confirm delete" : "Delete"}
             </Button>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Add-tracks search */}
       {showSearch && (
@@ -362,7 +353,7 @@ export function PlaylistEditor({
                   className="grid size-7 shrink-0 place-items-center text-muted-foreground"
                 >
                   {playingThis ? (
-                    <Pause className="size-3.5 fill-current text-play" />
+                    <Pause className="size-3.5 fill-current text-green-700 dark:text-play" />
                   ) : (
                     <>
                       <span className="text-xs tabular-nums group-hover:hidden">
@@ -382,7 +373,7 @@ export function PlaylistEditor({
                   <p
                     className={cn(
                       "truncate text-sm font-medium",
-                      isCurrent ? "text-play" : "text-foreground",
+                      isCurrent ? "text-green-700 dark:text-play" : "text-foreground",
                     )}
                   >
                     {t.title}
@@ -406,7 +397,7 @@ export function PlaylistEditor({
                   size="icon-sm"
                   onClick={() => remove(t.id)}
                   aria-label={`Remove ${t.title}`}
-                  className="text-muted-foreground opacity-0 transition group-hover:opacity-100"
+                  className="text-muted-foreground opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 max-sm:opacity-100"
                 >
                   <X className="size-4" />
                 </Button>

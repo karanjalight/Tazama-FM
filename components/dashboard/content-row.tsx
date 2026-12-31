@@ -16,7 +16,7 @@ export function ContentRow({
     <section className="space-y-3.5">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             {title}
           </h2>
           {subtitle && (

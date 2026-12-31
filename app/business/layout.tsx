@@ -7,7 +7,7 @@ import { BusinessBottomNav } from "@/components/business/business-bottom-nav";
 import { BusinessTourProvider } from "@/components/business/tour/tour-provider";
 import { TourHelpMenu } from "@/components/business/tour/tour-help-menu";
 import { AccountMenu } from "@/components/business/shell/account-menu";
-import { DarkByDefault } from "@/components/business/shell/dark-by-default";
+import { DarkByDefault } from "@/components/dark-by-default";
 import { TopBarTrail } from "@/components/business/shell/top-bar-trail";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getBusinessViewer, canActOnBranch } from "@/lib/business/viewer";

@@ -163,8 +163,8 @@ export function ChatsSplitShell({
 
   return (
     // Mobile chrome: 3.5rem header + 5rem now-playing bar + 4rem bottom nav.
-    // Desktop: just the 5rem now-playing bar (no mobile header/bottom nav).
-    <div className="flex h-[calc(100svh-12.5rem)] md:h-[calc(100svh-5rem)]">
+    // Desktop: the panel, 6rem short of the window, less its 4rem top bar.
+    <div className="flex h-[calc(100svh-12.5rem)] md:h-[calc(100svh-10rem)]">
       <div
         className={cn(
           "w-full flex-col overflow-y-auto border-r border-border px-4 py-6 md:flex md:w-80 md:shrink-0 lg:w-96",
@@ -172,7 +172,7 @@ export function ChatsSplitShell({
         )}
       >
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-foreground">Chats</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Chats</h1>
           <button
             type="button"
             onClick={() => setDialogOpen(true)}

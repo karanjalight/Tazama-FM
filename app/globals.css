@@ -154,6 +154,24 @@
   --color-violet-400: #ff8a62;
 }
 
+/* ---- Listener app: panels floating on a darker canvas ---- */
+:root:has([data-listener-shell]) {
+  --canvas: #e9e8e6;
+  --card: #f6f6f5;
+  --muted: #efeeec;
+}
+:root.dark:has([data-listener-shell]) {
+  --canvas: #000000;
+  --background: #121212;
+  --card: #1a1a1a;
+  --popover: #242424;
+  --muted: #2a2a2a;
+  --secondary: #2a2a2a;
+  --accent: #2a2a2a;
+  --muted-foreground: #b3b3b3;
+  --border: rgba(255, 255, 255, 0.08);
+}
+
 @layer base {
   * {
     @apply border-border;

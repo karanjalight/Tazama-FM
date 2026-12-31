@@ -1,32 +1,24 @@
 import Link from "next/link";
 
 import { Cover } from "@/components/cover";
+import { posterGradient } from "@/lib/poster-colors";
 
-/** A browse category tile — real cover art when the catalog has it, else generated. */
-export function GenreTile({
-  value,
-  label,
-  cover,
-}: {
-  value: string;
-  label: string;
-  cover?: string | null;
-}) {
+/** A browse category: a colour of its own, with a tilted cover tucked in the corner. */
+export function GenreTile({ value, label, cover }: { value: string; label: string; cover?: string | null }) {
   return (
     <Link
       href={`/dashboard/browse/${value}`}
       aria-label={`Browse ${label}`}
-      className="group block"
+      className="group relative block aspect-16/9 overflow-hidden rounded-xl text-white"
+      style={{ background: posterGradient(value) }}
     >
+      <span className="absolute top-3 left-3.5 max-w-[70%] text-lg leading-tight font-bold text-balance sm:text-xl">{label}</span>
       <Cover
         title={label}
         src={cover ?? undefined}
-        sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 200px"
-        className="shadow-soft transition duration-300 group-hover:shadow-lift"
+        sizes="120px"
+        className="absolute -right-[6%] -bottom-[10%] w-[42%] rotate-[24deg] rounded-md shadow-lift transition-transform duration-300 group-hover:scale-105"
       />
-      <p className="mt-2.5 truncate text-sm font-semibold text-foreground transition-colors group-hover:text-brand">
-        {label}
-      </p>
     </Link>
   );
 }

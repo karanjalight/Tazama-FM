@@ -40,7 +40,7 @@ export function HomeStats({
   const t = useCountUp(tracks, reduced);
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
         <span className="relative flex size-2">
           <span className="absolute inline-flex size-full animate-live-ping rounded-full bg-brand/70" />

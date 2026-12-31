@@ -198,7 +198,7 @@ export function ChatExperience({
   );
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-9rem)] min-h-104 w-full  gap-4">
+    <div className="mx-auto flex h-[calc(100dvh-14rem)] min-h-104 w-full gap-4 md:h-[calc(100svh-13rem)]">
       {/* Desktop thread rail */}
       <aside className="hidden w-60 shrink-0 rounded-2xl border border-border bg-card md:block">
         {threadList}
@@ -242,7 +242,7 @@ export function ChatExperience({
         {/* Messages */}
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
           {messages.length === 0 ? (
-            <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center">
+            <div className="mx-auto flex min-h-full max-w-md flex-col items-center justify-center text-center">
               <span className="mb-4 grid size-12 place-items-center rounded-2xl bg-brand/10 text-brand">
                 <Sparkles className="size-6" strokeWidth={2} />
               </span>

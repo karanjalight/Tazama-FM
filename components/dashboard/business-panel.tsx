@@ -39,7 +39,7 @@ export function BusinessPanel({
             <p className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
               Your venue
             </p>
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">
               {businessName}
             </h2>
             <span className="mt-1 inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">

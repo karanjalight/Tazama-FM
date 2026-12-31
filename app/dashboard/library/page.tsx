@@ -35,7 +35,7 @@ export default async function LibraryPage() {
   return (
     <div className="mx-auto space-y-10">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           Your Library
         </h1>
         <p className="mt-1.5 text-[15px] text-muted-foreground">
@@ -45,7 +45,7 @@ export default async function LibraryPage() {
 
       <section className="space-y-3.5">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Your Rooms
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -66,7 +66,7 @@ export default async function LibraryPage() {
 
       <section className="space-y-3.5">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Liked Songs
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -81,7 +81,7 @@ export default async function LibraryPage() {
       {myGenres.length > 0 && (
         <section className="space-y-3.5">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">
               Your sound
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -93,7 +93,7 @@ export default async function LibraryPage() {
               <Link
                 key={g}
                 href={`/dashboard/browse/${g}`}
-                className="rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-brand/40 hover:bg-brand/5 hover:text-brand"
+                className="rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/15"
               >
                 {genreLabel(g)}
               </Link>

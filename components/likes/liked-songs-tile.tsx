@@ -24,11 +24,11 @@ export function LikedSongsTile({
       <Link
         href="/dashboard/liked"
         className={cn(
-          "group flex items-center gap-4 rounded-2xl border border-border p-3 transition-colors hover:border-brand/40 hover:bg-brand/5",
+          "group flex items-center gap-4 rounded-xl bg-card p-3 transition-colors hover:bg-muted",
           className,
         )}
       >
-        <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-soft">
+        <span className="grid size-16 shrink-0 place-items-center rounded-lg bg-linear-135 from-brand to-orange-400 text-white">
           <Heart className="size-7 fill-current" />
         </span>
         <span className="min-w-0 flex-1">
@@ -48,11 +48,11 @@ export function LikedSongsTile({
     <Link
       href="/dashboard/liked"
       className={cn(
-        "group rounded-xl p-2 transition-colors hover:bg-muted/60",
+        "group rounded-xl p-3 transition-colors hover:bg-card",
         className,
       )}
     >
-      <div className="grid aspect-square place-items-center rounded-xl bg-brand text-white shadow-soft">
+      <div className="grid aspect-square place-items-center rounded-lg bg-linear-135 from-brand to-orange-400 text-white shadow-soft">
         <Heart className="size-10 fill-current" />
       </div>
       <p className="mt-2 truncate text-sm font-medium text-foreground">

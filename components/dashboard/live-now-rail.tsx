@@ -41,7 +41,7 @@ export function LiveNowRail({
     <section className="space-y-4">
       <header className="flex items-end justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-foreground">
+          <h2 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
             <span className="relative flex size-2.5">
               <span className="absolute inline-flex size-full animate-live-ping rounded-full bg-brand/70" />
               <span className="relative inline-flex size-2.5 rounded-full bg-brand" />
@@ -67,7 +67,7 @@ export function LiveNowRail({
           initial="hidden"
           whileInView="show"
           viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-          className="no-scrollbar -mx-1 flex gap-4 overflow-x-auto px-1 pt-1 pb-3"
+          className="no-scrollbar -mx-4 flex gap-5 overflow-x-auto px-4 pt-1 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
         >
           {rooms.map((room) => (
             <motion.div key={room.id} variants={item} className="shrink-0">

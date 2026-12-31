@@ -59,14 +59,14 @@ export function NowPlayingPanel() {
     <aside
       aria-label="Now playing"
       className={cn(
-        "fixed top-0 right-0 bottom-0 z-30 w-85 flex-col border-l border-border bg-background pb-20",
-        isQueueOpen ? "hidden xl:flex" : "hidden",
+        "fixed top-2 right-2 bottom-22 z-30 w-85 flex-col overflow-hidden rounded-xl bg-background",
+        isQueueOpen && current ? "hidden xl:flex" : "hidden",
       )}
     >
       {/* header */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <div className="flex items-center justify-between px-4 pt-4 pb-1">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-          <ListMusic className="size-4 text-brand" />
+          <ListMusic className="size-4 text-muted-foreground" />
           Now Playing
         </span>
         <button
@@ -98,7 +98,7 @@ export function NowPlayingPanel() {
 
             <div className="mt-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 truncate text-[15px] font-semibold text-foreground">
+                <p className="flex items-center gap-1.5 truncate text-xl font-bold tracking-tight text-foreground">
                   {current.title}
                   {isPlaying && (
                     <Equalizer

@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Heart, Play } from "lucide-react";
+import { Heart } from "lucide-react";
 
+import { PlayButton } from "@/components/artists/play-button";
 import { TrackRow } from "@/components/artists/track-row";
 import { useLikes } from "@/components/likes/likes-provider";
-import { usePlayer } from "@/components/player/player-provider";
-import { Button } from "@/components/ui/button";
+import { MusicHeader } from "@/components/music-header";
 import type { LikedTrack } from "@/lib/likes/types";
 import type { Track } from "@/lib/tracks";
 
@@ -26,12 +26,10 @@ function toTrack(l: LikedTrack): Track {
 
 /**
  * The Liked Songs page body. Seeded from the server, but reads live liked state
- * so unliking a row removes it on the spot (no refresh). "Play" loads the whole
- * set into the player queue.
+ * so unliking a row removes it on the spot (no refresh).
  */
 export function LikedSongsView({ initialLikes }: { initialLikes: LikedTrack[] }) {
   const { isLiked } = useLikes();
-  const { play } = usePlayer();
 
   // Newest-first order from the server, minus anything unliked this session.
   const tracks = React.useMemo(
@@ -39,33 +37,20 @@ export function LikedSongsView({ initialLikes }: { initialLikes: LikedTrack[] })
     [initialLikes, isLiked],
   );
 
-  function playAll() {
-    if (tracks.length) play(tracks[0], tracks);
-  }
-
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-5">
-        <span className="grid size-28 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-lift sm:size-36">
-          <Heart className="size-12 fill-current sm:size-16" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Playlist
-          </p>
-          <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            Liked Songs
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {tracks.length} {tracks.length === 1 ? "song" : "songs"} you’ve saved
-          </p>
-          {tracks.length > 0 && (
-            <Button variant="brand" size="lg" className="mt-3" onClick={playAll}>
-              <Play className="size-4 translate-x-px fill-current" /> Play
-            </Button>
-          )}
-        </div>
-      </header>
+    <div className="space-y-4">
+      <MusicHeader
+        background="linear-gradient(135deg, #e5342e, #fb923c)"
+        art={
+          <span className="grid aspect-square place-items-center rounded-lg bg-linear-135 from-brand to-orange-400">
+            <Heart className="size-20 fill-white text-white" />
+          </span>
+        }
+        kind="Playlist"
+        title={<h1>Liked Songs</h1>}
+        detail={`${tracks.length} ${tracks.length === 1 ? "song" : "songs"} you’ve saved`}
+        actions={tracks.length > 0 && <PlayButton tracks={tracks} />}
+      />
 
       {tracks.length > 0 ? (
         <div className="space-y-0.5">

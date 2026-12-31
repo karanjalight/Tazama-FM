@@ -24,15 +24,15 @@ export interface NavItem {
 /** Shared dashboard nav, used by both the desktop sidebar and the mobile drawer. */
 export const dashboardNav: NavItem[] = [
   { label: "Home", href: "/dashboard", icon: House, exact: true },
-  { label: "Concierge", href: "/dashboard/chat", icon: Sparkles },
-  { label: "Chats", href: "/dashboard/chats", icon: MessageCircle },
-  { label: "People", href: "/dashboard/people", icon: Users },
   { label: "Search", href: "/dashboard/search", icon: Search },
-  { label: "Artists", href: "/dashboard/artists", icon: Mic2 },
   { label: "Browse", href: "/dashboard/browse", icon: Compass },
+  { label: "Artists", href: "/dashboard/artists", icon: Mic2 },
   { label: "Live", href: "/dashboard/live", icon: Radio },
   { label: "Library", href: "/dashboard/library", icon: Library },
   { label: "Playlists", href: "/dashboard/playlists", icon: ListMusic },
+  { label: "Concierge", href: "/dashboard/chat", icon: Sparkles },
+  { label: "Chats", href: "/dashboard/chats", icon: MessageCircle },
+  { label: "People", href: "/dashboard/people", icon: Users },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 

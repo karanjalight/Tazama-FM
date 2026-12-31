@@ -35,19 +35,20 @@ export function PeopleShell({
   }
 
   return (
-    <div className="mx-auto py-8">
-      <h1 className="text-2xl font-semibold text-foreground">People</h1>
-      <div className="mt-4 flex gap-2 border-b border-border">
+    <div className="mx-auto">
+      <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">People</h1>
+      <div className="mt-5 flex gap-2">
         {(["discover", "activity", "leaderboard"] as const).map((t) => (
           <button
             key={t}
             type="button"
+            aria-pressed={tab === t}
             onClick={() => selectTab(t)}
             className={cn(
-              "border-b-2 px-3 py-2 text-sm font-medium capitalize transition-colors",
+              "rounded-full px-4 py-2 text-sm font-medium capitalize transition-colors",
               tab === t
-                ? "border-brand text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                ? "bg-foreground text-background"
+                : "bg-muted text-foreground hover:bg-foreground/15",
             )}
           >
             {t}

@@ -29,7 +29,7 @@ export function EditorialCard({ item }: { item: DiscoveryNews }) {
       <span className="absolute inset-0 bg-ink/45" />
 
       <span className="relative flex flex-col justify-end p-5">
-        <span className="text-[11px] font-semibold tracking-wider text-brand uppercase">
+        <span className="text-[11px] font-semibold tracking-wider text-white/80 uppercase">
           {item.tag}
         </span>
         <span className="mt-1 text-lg leading-tight font-semibold">

@@ -52,15 +52,35 @@ export function NowPlayingBar() {
   const RepeatGlyph = repeat === "one" ? Repeat1 : Repeat;
 
   return (
-    <div
-      className={cn(
-        "fixed inset-x-0 bottom-16 z-40 border-t border-border bg-background/85 backdrop-blur-xl md:bottom-0 md:left-64",
-        isQueueOpen && "xl:right-85",
-      )}
-    >
-      <div className="flex h-20 items-center gap-3 px-4 sm:gap-4 sm:px-6">
+    <>
+    {current && (
+      <div className="fixed inset-x-2 bottom-17 z-40 overflow-hidden rounded-lg bg-neutral-800 text-white shadow-lift md:hidden">
+        <div className="flex h-14 items-center gap-1 pr-1.5 pl-2">
+          <button type="button" onClick={() => expand()} aria-label="Open full screen player" className="flex min-w-0 flex-1 items-center gap-3 text-left">
+            <Cover title={current.title} src={current.thumbnailUrl ?? undefined} sizes="40px" className="size-10 shrink-0 rounded-md" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{current.title}</span>
+              <span className="block truncate text-xs text-white/70">{current.artist ?? "Unknown artist"}</span>
+            </span>
+          </button>
+          <LikeButton
+            tone="onDark"
+            track={{ videoId: current.youtubeId, title: current.title, artist: current.artist, thumbnailUrl: current.thumbnailUrl }}
+          />
+          <button type="button" onClick={togglePlay} aria-label={isPlaying ? "Pause" : "Play"} className="grid size-11 place-items-center">
+            <PlayPauseIcon playing={isPlaying} className="size-6" />
+          </button>
+        </div>
+        <div aria-hidden="true" className="h-0.5 bg-white/20">
+          <div className="h-full bg-white" style={{ width: `${durationMs > 0 ? Math.min(100, (positionMs / durationMs) * 100) : 0}%` }} />
+        </div>
+      </div>
+    )}
+
+    <div className="fixed inset-x-0 bottom-0 z-40 hidden bg-(--canvas) md:block">
+      <div className="flex h-20 items-center gap-4 px-4">
         {/* ── now playing (click to expand to artwork view) ── */}
-        <div className="flex min-w-0 items-center gap-3 sm:w-52 lg:w-72">
+        <div className="flex min-w-0 items-center gap-3 md:w-56 lg:w-80">
           {hasTrack ? (
             <button
               type="button"
@@ -73,7 +93,7 @@ export function NowPlayingBar() {
                   title={current.title}
                   src={current.thumbnailUrl ?? undefined}
                   sizes="48px"
-                  className="size-12 rounded-lg shadow-soft transition-transform group-hover:scale-[1.03]"
+                  className="size-14 rounded-md transition-transform group-hover:scale-[1.03]"
                 />
                 <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                   <ChevronUp className="size-5 text-white" />
@@ -127,8 +147,8 @@ export function NowPlayingBar() {
               aria-label="Shuffle"
               aria-pressed={shuffle}
               className={cn(
-                "hidden transition-colors sm:block",
-                shuffle ? "text-brand" : "hover:text-foreground",
+                "transition-colors",
+                shuffle ? "text-green-700 dark:text-play" : "hover:text-foreground",
               )}
             >
               <Shuffle className="size-4" />
@@ -166,15 +186,15 @@ export function NowPlayingBar() {
               aria-label={`Repeat: ${repeat}`}
               aria-pressed={repeat !== "off"}
               className={cn(
-                "hidden transition-colors sm:block",
-                repeat !== "off" ? "text-brand" : "hover:text-foreground",
+                "transition-colors",
+                repeat !== "off" ? "text-green-700 dark:text-play" : "hover:text-foreground",
               )}
             >
               <RepeatGlyph className="size-4" />
             </button>
           </div>
 
-          <div className="flex w-full max-w-md items-center gap-2">
+          <div className="flex w-full max-w-xl items-center gap-2">
             <span className="w-9 shrink-0 text-right font-mono text-[11px] text-muted-foreground">
               {formatTime(positionMs)}
             </span>
@@ -191,7 +211,7 @@ export function NowPlayingBar() {
         </div>
 
         {/* ── volume + view controls ── */}
-        <div className="hidden items-center justify-end gap-1 lg:flex lg:w-72">
+        <div className="hidden items-center justify-end gap-1 lg:flex lg:w-80">
           <VolumeSlider
             volume={volume}
             isMuted={isMuted}
@@ -203,11 +223,12 @@ export function NowPlayingBar() {
           <button
             type="button"
             onClick={toggleQueue}
+            disabled={!hasTrack}
             aria-label="Toggle Now Playing panel"
-            aria-pressed={isQueueOpen}
+            aria-pressed={isQueueOpen && hasTrack}
             className={cn(
-              "grid size-9 place-items-center rounded-full transition-colors hover:bg-muted hover:text-foreground",
-              isQueueOpen ? "text-brand" : "text-muted-foreground",
+              "grid size-9 place-items-center rounded-full transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent",
+              isQueueOpen && hasTrack ? "text-green-700 dark:text-play" : "text-muted-foreground",
             )}
           >
             <ListMusic className="size-[18px]" />
@@ -231,18 +252,8 @@ export function NowPlayingBar() {
             <ChevronUp className="size-5" />
           </button>
         </div>
-
-        {/* mobile: quick expand */}
-        <button
-          type="button"
-          onClick={() => expand()}
-          disabled={!hasTrack}
-          aria-label="Open full screen player"
-          className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 lg:hidden"
-        >
-          <ChevronUp className="size-5" />
-        </button>
       </div>
     </div>
+    </>
   );
 }

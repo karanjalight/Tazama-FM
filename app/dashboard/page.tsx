@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
+import { QuickPicks } from "@/components/dashboard/quick-picks";
 import { HomeStats } from "@/components/dashboard/home-stats";
 import { LiveNowRail } from "@/components/dashboard/live-now-rail";
 import { ArtistSpotlightReel } from "@/components/dashboard/artist-spotlight";
@@ -17,6 +18,7 @@ import {
 } from "@/lib/tracks";
 import { getSpotlightArtists } from "@/lib/artists";
 import { getLiveRooms, countLiveListeners } from "@/lib/rooms/queries";
+import { listPlaylists } from "@/lib/playlists/store";
 import { DEFAULT_GENRES } from "@/lib/genres";
 import type { BusinessInfo } from "@/lib/auth/profile";
 
@@ -49,18 +51,15 @@ export default async function DashboardPage() {
   // Suspense boundary so a slow Supabase read never blocks first paint (this is
   // what made the dashboard look like it "hung" on a low-bandwidth TV box).
   return (
-    <div className="mx-auto space-y-12">
-      <header>
-        <p className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-          {timeGreeting()}
-        </p>
-        <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          {greetingName}
-        </h1>
-      </header>
+    <div className="relative isolate space-y-7">
+      <div aria-hidden="true" className="absolute -inset-x-4 -top-4 -z-10 h-80 md:-top-18 md:h-96 bg-linear-to-b from-[#f5803e]/35 to-transparent sm:-inset-x-6 lg:-inset-x-8 dark:from-[#8a2f12]/70" />
+      <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+        {timeGreeting()}, {greetingName}
+      </h1>
 
       <Suspense fallback={<DashboardFeedSkeleton />}>
         <DashboardFeed
+          userId={profile.id}
           genres={genres}
           isBusiness={isBusiness}
           business={profile.business}
@@ -72,10 +71,12 @@ export default async function DashboardPage() {
 
 /** All the catalog-driven sections — fetched + rendered as a streamed unit. */
 async function DashboardFeed({
+  userId,
   genres,
   isBusiness,
   business,
 }: {
+  userId: string;
   genres: string[];
   isBusiness: boolean;
   business?: BusinessInfo;
@@ -84,7 +85,7 @@ async function DashboardFeed({
   // rooms + the per-genre warm reads run alongside it. The two headline stats
   // are counted straight from the DB (exact, uncapped) rather than derived from
   // the capped feed pool / append-only membership rows.
-  const [pool, liveRooms, genreEntries, trackCount, listeners] =
+  const [pool, liveRooms, genreEntries, trackCount, listeners, playlists] =
     await Promise.all([
       getAllPlayableTracks(300),
       getLiveRooms(24),
@@ -93,41 +94,33 @@ async function DashboardFeed({
       ),
       countPlayableTracks(),
       countLiveListeners(),
+      listPlaylists(userId),
     ]);
 
   const spotlight = await getSpotlightArtists(6, 6, pool);
   const fresh = pool.slice(0, 48);
   const initialGenre: Record<string, Track[]> = Object.fromEntries(genreEntries);
 
+  const live = <LiveNowRail rooms={liveRooms} previewCovers={fresh.slice(0, 5).map((t) => t.thumbnailUrl)} />;
+
   return (
-    <div className="space-y-12">
-      <HomeStats
-        roomsLive={liveRooms.length}
-        listeners={listeners}
-        tracks={trackCount}
-      />
+    <div className="space-y-11">
+      <div className="space-y-4">
+        <QuickPicks playlists={playlists} genres={genreEntries.map(([value, tracks]) => ({ value, tracks }))} />
+        {liveRooms.length > 0 && <HomeStats roomsLive={liveRooms.length} listeners={listeners} tracks={trackCount} />}
+      </div>
 
-      {/* 1 — every live room, no create card (that's in the sidebar) */}
-      <LiveNowRail
-        rooms={liveRooms}
-        previewCovers={fresh.slice(0, 5).map((t) => t.thumbnailUrl)}
-      />
+      {/* Something to join leads; an empty rail waits at the bottom. */}
+      {liveRooms.length > 0 && live}
 
-      {/* 2 — auto-rotating artist spotlight */}
-      {spotlight.length > 0 && <ArtistSpotlightReel items={spotlight} />}
+      <GenreFeed genres={genres} initial={initialGenre}>
+        {spotlight.length > 0 && <ArtistSpotlightReel items={spotlight} />}
+      </GenreFeed>
 
-      {/* 3 — fresh tracks with "view more" */}
       <FreshTracks initial={fresh} />
+      {liveRooms.length === 0 && live}
 
-      {isBusiness && business && (
-        <BusinessPanel
-          businessName={business.businessName}
-          industry={business.industry}
-        />
-      )}
-
-      {/* 4 — made-for-you + genre rows */}
-      <GenreFeed genres={genres} initial={initialGenre} />
+      {isBusiness && business && <BusinessPanel businessName={business.businessName} industry={business.industry} />}
     </div>
   );
 }
@@ -136,7 +129,11 @@ async function DashboardFeed({
 function DashboardFeedSkeleton() {
   return (
     <div className="space-y-10" aria-hidden>
-      <div className="h-4 w-72 max-w-full animate-pulse rounded bg-muted" />
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="h-14 animate-pulse rounded-md bg-muted sm:h-16" />
+        ))}
+      </div>
       <div className="space-y-3">
         <div className="h-5 w-40 animate-pulse rounded bg-muted" />
         <div className="flex gap-4 overflow-hidden">

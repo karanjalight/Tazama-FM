@@ -1,15 +1,14 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { Search, X } from "lucide-react";
 
+import { GenreTile } from "@/components/browse/genre-tile";
 import { TrackCard, TrackCardSkeleton } from "@/components/dashboard/track-card";
 import { RoomSummaryCard } from "@/components/rooms/room-summary-card";
 import { FEATURED_GENRES } from "@/lib/genres";
 import type { Track } from "@/lib/tracks";
 import type { RoomSummary } from "@/lib/rooms/types";
-import { cn } from "@/lib/utils";
 
 interface SearchResponse {
   tracks?: Track[];
@@ -22,8 +21,8 @@ interface SearchResponse {
  * renders matching rooms + playable tracks. Before the first search it shows
  * genre shortcuts into Browse.
  */
-export function SearchExperience() {
-  const [query, setQuery] = React.useState("");
+export function SearchExperience({ initialQuery = "" }: { initialQuery?: string }) {
+  const [query, setQuery] = React.useState(initialQuery);
   const [tracks, setTracks] = React.useState<Track[]>([]);
   const [rooms, setRooms] = React.useState<RoomSummary[]>([]);
   const [loading, setLoading] = React.useState(false);
@@ -75,7 +74,7 @@ export function SearchExperience() {
 
   return (
     <div className="space-y-8">
-      <div className="relative">
+      <div className="relative max-w-2xl">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
@@ -84,7 +83,7 @@ export function SearchExperience() {
           autoFocus
           placeholder="Search songs, artists, or rooms…"
           aria-label="Search"
-          className="h-13 w-full rounded-2xl border border-border bg-muted/40 pr-11 pl-12 text-[15px] text-foreground shadow-sm transition-colors outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/30"
+          className="h-13 w-full max-w-2xl rounded-full border border-transparent bg-muted pr-11 pl-12 text-[15px] text-foreground shadow-sm transition-colors outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-foreground [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
@@ -108,7 +107,7 @@ export function SearchExperience() {
 
       {active && rooms.length > 0 && (
         <section className="space-y-3.5">
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Rooms
           </h2>
           <div className="flex flex-wrap gap-4">
@@ -121,7 +120,7 @@ export function SearchExperience() {
 
       {active && (loading || tracks.length > 0) && (
         <section className="space-y-3.5">
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Songs
           </h2>
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -147,22 +146,11 @@ export function SearchExperience() {
 
 function GenreShortcuts() {
   return (
-    <section className="space-y-3.5">
-      <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-        Browse by genre
-      </h2>
-      <div className="flex flex-wrap gap-2.5">
+    <section className="space-y-4">
+      <h2 className="text-2xl font-bold tracking-tight text-foreground">Browse all</h2>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {FEATURED_GENRES.map((g) => (
-          <Link
-            key={g.value}
-            href={`/dashboard/browse/${g.value}`}
-            className={cn(
-              "rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors",
-              "hover:border-brand/40 hover:bg-brand/5 hover:text-brand",
-            )}
-          >
-            {g.label}
-          </Link>
+          <GenreTile key={g.value} value={g.value} label={g.label} />
         ))}
       </div>
     </section>

@@ -21,9 +21,9 @@ export function TrackCarousel({
   const showEmpty = !loading && tracks.length === 0;
 
   return (
-    <section className="space-y-3.5">
+    <section className="space-y-2">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">
           {title}
         </h2>
         {subtitle && (
@@ -38,7 +38,7 @@ export function TrackCarousel({
             : "No tracks yet — they’ll appear here once the catalog is seeded."}
         </p>
       ) : (
-        <div className="no-scrollbar -mx-1 flex gap-4 overflow-x-auto px-1 pt-1 pb-2">
+        <div className="no-scrollbar -mx-4 flex overflow-x-auto px-2 sm:-mx-6 sm:px-3 lg:-mx-8 lg:px-5">
           {showSkeletons
             ? Array.from({ length: 6 }).map((_, i) => (
                 <TrackCardSkeleton key={i} />

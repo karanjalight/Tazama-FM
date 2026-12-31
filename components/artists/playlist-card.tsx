@@ -9,7 +9,7 @@ export function PlaylistCard({ playlist }: { playlist: PlaylistMeta }) {
   return (
     <Link
       href={`/dashboard/playlists/${playlist.id}`}
-      className="group block w-44 shrink-0 rounded-2xl bg-card p-3 shadow-soft transition-colors hover:bg-muted/60 sm:w-48"
+      className="group block w-44 shrink-0 rounded-2xl p-3 transition-colors hover:bg-card sm:w-48"
     >
       <div className="relative mb-3">
         <Cover

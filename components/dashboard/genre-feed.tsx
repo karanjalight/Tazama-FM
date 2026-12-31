@@ -11,6 +11,8 @@ interface GenreFeedProps {
   genres: string[];
   /** Cached tracks per genre from the server render (may be empty per genre). */
   initial: Record<string, Track[]>;
+  /** Shown between "Made for you" and the genre rows. */
+  children?: React.ReactNode;
 }
 
 /**
@@ -19,7 +21,7 @@ interface GenreFeedProps {
  * /api/tracks/seed (which seeds from YouTube server-side). YouTube is never
  * called from here.
  */
-export function GenreFeed({ genres, initial }: GenreFeedProps) {
+export function GenreFeed({ genres, initial, children }: GenreFeedProps) {
   const [byGenre, setByGenre] = React.useState<Record<string, Track[]>>(initial);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [loading, setLoading] = React.useState<Record<string, boolean>>(() => {
@@ -87,6 +89,8 @@ export function GenreFeed({ genres, initial }: GenreFeedProps) {
           loading={madeForYou.length === 0 && anyLoading}
         />
       )}
+
+      {children}
 
       {genres.map((g) => (
         <TrackCarousel

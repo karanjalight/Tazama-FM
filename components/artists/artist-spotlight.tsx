@@ -44,7 +44,7 @@ export function ArtistSpotlightCard({
             />
           </Link>
 
-          <h2 className="mt-5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <h2 className="mt-5 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             <Link href={href} className="transition-colors hover:text-brand">
               {artist.name}
             </Link>

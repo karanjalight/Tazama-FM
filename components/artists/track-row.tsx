@@ -35,7 +35,8 @@ export function TrackRow({
   }
 
   return (
-    <div className="group grid grid-cols-[1.5rem_1fr_auto] items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/60 sm:grid-cols-[1.5rem_1fr_7rem_auto]">
+    <div className="@container">
+    <div className="group grid grid-cols-[1.5rem_1fr_auto] items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/60 @lg:grid-cols-[1.5rem_1fr_7rem_auto]">
       <button
         type="button"
         onClick={handlePlay}
@@ -45,7 +46,7 @@ export function TrackRow({
         {playingThis ? (
           <Equalizer playing bars={3} className="h-3.5" barClassName="bg-play" />
         ) : isCurrent ? (
-          <Pause className="size-3.5 fill-current text-play" />
+          <Pause className="size-3.5 fill-current text-green-700 dark:text-play" />
         ) : (
           <>
             <span className="tabular-nums group-hover:hidden">{index + 1}</span>
@@ -71,7 +72,7 @@ export function TrackRow({
           <span
             className={cn(
               "block truncate text-sm font-medium",
-              isCurrent ? "text-play" : "text-foreground",
+              isCurrent ? "text-green-700 dark:text-play" : "text-foreground",
             )}
           >
             {track.title}
@@ -82,7 +83,7 @@ export function TrackRow({
         </span>
       </button>
 
-      <span className="hidden text-right font-mono text-xs tabular-nums text-muted-foreground sm:block">
+      <span className="hidden text-right font-mono text-xs tabular-nums text-muted-foreground @lg:block">
         {formatCount(playCount(track.youtubeId))}
       </span>
 
@@ -95,6 +96,7 @@ export function TrackRow({
         }}
         className="opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
       />
+    </div>
     </div>
   );
 }

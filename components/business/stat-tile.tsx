@@ -37,19 +37,19 @@ export function StatTile({ stat, delayMs = 0 }: { stat: StatItem; delayMs?: numb
   const Icon = stat.icon;
   return (
     <div
-      className="flex animate-in flex-col justify-between gap-5 rounded-2xl border border-border bg-card p-5 duration-500 fill-mode-both fade-in slide-in-from-bottom-1"
+      className="flex animate-in flex-col justify-between gap-5 rounded-2xl border border-border bg-card p-4 duration-500 fill-mode-both fade-in slide-in-from-bottom-1 sm:p-5"
       style={{ animationDelay: `${delayMs}ms` }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium text-muted-foreground">{stat.label}</p>
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", COLOR_CLASSES[stat.color])}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-sm font-medium text-muted-foreground">{stat.label}</p>
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-full sm:size-9", COLOR_CLASSES[stat.color])}>
           <Icon className="size-4.5" />
         </span>
       </div>
       <div>
         <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">{stat.value}</p>
         {stat.delta ? (
-          <p className="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-600 dark:text-emerald-400">
+          <p className="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
             ↑ {stat.delta}
             {stat.deltaLabel && <span className="text-muted-foreground"> {stat.deltaLabel}</span>}
           </p>

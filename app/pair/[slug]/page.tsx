@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { PairExperience } from "@/components/pair/pair-experience";
+import { PassengerExperience } from "@/components/pair/passenger-experience";
 import { PairUnavailable } from "@/components/pair/pair-unavailable";
 import { getPairViewer } from "@/lib/pair/identity";
 import { PASSENGER_GENRES } from "@/lib/transport/rides";
@@ -13,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const device = await getPairDeviceBySlug(slug);
   return {
-    title: device ? `Pair with ${device.name}` : "Pair with a screen",
+    title: device?.vehicle ? `Music on ${device.branchName ?? device.vehicle.plate}` : device ? `Pair with ${device.name}` : "Pair with a screen",
     robots: { index: false, follow: false },
   };
 }
@@ -21,7 +22,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 /**
  * Pair with a Screen — a guest scans a device's QR code (or opens its link)
  * to pair their phone with that screen or speaker. Public: no sign-in needed;
- * guests get the same signed cookie identity branch rooms already use.
+ * guests get the same signed cookie identity branch rooms already use. In a
+ * vehicle the page opens straight away, without asking for a name.
  */
 export default async function PairWithDevicePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -45,7 +47,17 @@ export default async function PairWithDevicePage({ params }: { params: Promise<{
   }
 
   const { viewer, needsPair, suggestedName } = await getPairViewer();
-  const initialState = await getPairState(device.roomId, needsPair ? null : viewer.id, device.vehicle?.branchId ?? null);
+  if (device.vehicle) {
+    return (
+      <PassengerExperience
+        device={device}
+        roomId={device.roomId}
+        initialState={await getPairState(device.roomId, viewer.id, device.vehicle.branchId)}
+        genres={PASSENGER_GENRES}
+      />
+    );
+  }
+  const initialState = await getPairState(device.roomId, needsPair ? null : viewer.id);
 
   return (
     <PairExperience
@@ -55,7 +67,6 @@ export default async function PairWithDevicePage({ params }: { params: Promise<{
       needsPair={needsPair}
       suggestedName={suggestedName}
       initialState={initialState}
-      passengerGenres={device.vehicle ? PASSENGER_GENRES : []}
     />
   );
 }

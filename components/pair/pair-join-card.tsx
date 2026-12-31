@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BusFront, MonitorPlay, Smartphone, Volume2 } from "lucide-react";
+import { MonitorPlay, Smartphone, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export function PairJoinCard({
 }) {
   const [name, setName] = React.useState(suggestedName);
   const [pending, startTransition] = React.useTransition();
-  const DeviceIcon = device.vehicle ? BusFront : device.kind === "audio" ? Volume2 : MonitorPlay;
+  const DeviceIcon = device.kind === "audio" ? Volume2 : MonitorPlay;
   const { title, place } = pairPlace(device);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -48,7 +48,7 @@ export function PairJoinCard({
           </span>
         </span>
 
-        <p className="mt-5 text-xs font-medium tracking-wide text-muted-foreground uppercase">{device.vehicle ? "You're boarding" : "Pair with"}</p>
+        <p className="mt-5 text-xs font-medium tracking-wide text-muted-foreground uppercase">Pair with</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {place && <p className="mt-1 text-sm text-muted-foreground">{place}</p>}
 
@@ -66,14 +66,11 @@ export function PairJoinCard({
         />
 
         <Button type="submit" variant="brand" size="xl" className="mt-4 w-full" disabled={pending || !name.trim()}>
-          {device.vehicle ? (pending ? "Joining…" : "Join the ride") : pending ? "Pairing…" : "Pair"}
+          {pending ? "Pairing…" : "Pair"}
         </Button>
 
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-          {device.vehicle
-            ? "Pick the music you like and it joins the playlist everyone on board shares."
-            : "See what's playing, request songs and react with everyone here."}{" "}
-          Sound stays off on your phone unless you
+          See what&apos;s playing, request songs and react with everyone here. Sound stays off on your phone unless you
           turn it on.
         </p>
       </form>

@@ -11,18 +11,25 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRoomViewer } from "@/lib/rooms/viewer";
 import { ensureGuestCookie } from "@/lib/rooms/guest-actions";
-import { PAIR_NAME_COOKIE, resolvePairActor } from "@/lib/pair/identity";
+import { PAIR_NAME_COOKIE, resolvePairActor, resolvePassenger } from "@/lib/pair/identity";
 import { getPairDeviceBySlug, getPairState, readSourcePlayback } from "@/lib/pair/queries";
-import { saveRideGenres, touchRide } from "@/lib/transport/rides";
+import { recommendForPassenger, saveRideGenres, touchRide } from "@/lib/transport/rides";
 import { resolveRoomSource, sourceRoomIds } from "@/lib/pair/room-source";
 import { checkRequest, cleanDisplayName } from "@/lib/pair/request-rules";
-import type { PairState } from "@/lib/pair/types";
+import type { PairDevice, PairState } from "@/lib/pair/types";
 import type { RoomTrack } from "@/lib/rooms/types";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 const NOT_PAIRED: ActionResult = { ok: false, error: "Pair with the screen first." };
+
+const NO_PASSENGER: ActionResult = { ok: false, error: "Allow cookies for this page, then reload it." };
+
+/** Venue guests choose a name before taking part; passengers don't. */
+function actorFor(device: PairDevice) {
+  return device.vehicle ? resolvePassenger() : resolvePairActor();
+}
 
 const trackSchema = z.object({
   youtubeId: z.string().min(1).max(32),
@@ -44,13 +51,13 @@ export async function pairWithDevice(rawName: string): Promise<ActionResult> {
 }
 
 export async function requestSong(deviceSlug: string, track: RoomTrack): Promise<ActionResult> {
-  const actor = await resolvePairActor();
-  if (!actor) return NOT_PAIRED;
   const parsed = trackSchema.safeParse(track);
   if (!parsed.success) return { ok: false, error: "That song couldn't be added." };
 
   const device = await getPairDeviceBySlug(deviceSlug);
   if (!device?.roomId) return { ok: false, error: "This screen isn't available right now." };
+  const actor = await actorFor(device);
+  if (!actor) return device.vehicle ? NO_PASSENGER : NOT_PAIRED;
   const admin = createAdminClient();
   if (!admin) return { ok: false, error: "Requests aren't available right now." };
 
@@ -91,13 +98,13 @@ export async function requestSong(deviceSlug: string, track: RoomTrack): Promise
     room_id: device.roomId,
     track: parsed.data,
     added_by: actor.id,
-    added_by_name: actor.name,
+    added_by_name: actor.name ?? "a passenger",
   });
   return error ? { ok: false, error: "Couldn't add that song. Try again." } : { ok: true };
 }
 
 export async function removeRequest(requestId: string): Promise<ActionResult> {
-  const actor = await resolvePairActor();
+  const actor = await resolvePassenger();
   if (!actor) return NOT_PAIRED;
   if (!idSchema.safeParse(requestId).success) return { ok: false, error: "Request not found." };
   const admin = createAdminClient();
@@ -115,7 +122,7 @@ export async function removeRequest(requestId: string): Promise<ActionResult> {
 }
 
 export async function toggleRequestLike(requestId: string): Promise<ActionResult> {
-  const actor = await resolvePairActor();
+  const actor = await resolvePassenger();
   if (!actor) return NOT_PAIRED;
   if (!idSchema.safeParse(requestId).success) return { ok: false, error: "Request not found." };
   const admin = createAdminClient();
@@ -138,7 +145,9 @@ export async function toggleRequestLike(requestId: string): Promise<ActionResult
 export async function fetchPairState(deviceSlug: string): Promise<PairState | null> {
   const device = await getPairDeviceBySlug(deviceSlug);
   if (!device?.roomId) return null;
-  const actor = await resolvePairActor();
+  // Opening the page is all it takes to be on board.
+  if (device.vehicle && !(await resolvePassenger())) await ensureGuestCookie();
+  const actor = await actorFor(device);
   if (device.vehicle && actor) {
     const admin = createAdminClient();
     if (admin) await touchRide(admin, device.vehicle.branchId, actor.id);
@@ -148,8 +157,8 @@ export async function fetchPairState(deviceSlug: string): Promise<PairState | nu
 
 /** What this passenger wants to hear on the vehicle they're in. */
 export async function setRideGenres(deviceSlug: string, genres: string[]): Promise<ActionResult> {
-  const actor = await resolvePairActor();
-  if (!actor) return NOT_PAIRED;
+  const actor = await resolvePassenger();
+  if (!actor) return NO_PASSENGER;
   const parsed = z.array(z.string().max(60)).max(20).safeParse(genres);
   const device = await getPairDeviceBySlug(deviceSlug);
   const admin = createAdminClient();
@@ -161,5 +170,18 @@ export async function setRideGenres(deviceSlug: string, genres: string[]): Promi
     roomId: device.roomId,
     actorId: actor.id,
     genres: parsed.data,
+  });
+}
+
+/** Songs this passenger might like to suggest, from their genres or the vehicle's mix. */
+export async function fetchRecommendations(deviceSlug: string): Promise<RoomTrack[]> {
+  const device = await getPairDeviceBySlug(deviceSlug);
+  const admin = createAdminClient();
+  if (!device?.vehicle || !device.roomId || !admin) return [];
+  const passenger = await resolvePassenger();
+  return recommendForPassenger(admin, {
+    branchId: device.vehicle.branchId,
+    roomId: device.roomId,
+    actorId: passenger?.id ?? null,
   });
 }

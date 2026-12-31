@@ -12,7 +12,7 @@ import { genreLabel } from "@/lib/genres";
 import { asRoomTrack } from "@/lib/pair/room-track";
 import { cursorBasis, upcomingIndices } from "@/lib/pair/playlist-cursor";
 import { readPlaylistCursor } from "@/lib/pair/playlist-cursor-store";
-import { getPairVehicle, getRideMix } from "@/lib/transport/rides";
+import { getPairVehicle, getMyGenres } from "@/lib/transport/rides";
 import { resolveRoomSource, sourceRoomIds, type RoomSource } from "@/lib/pair/room-source";
 import type { ScheduleContentSnapshot } from "@/lib/business/schedule-types";
 import type { PairDevice, PairRequest, PairSource, PairState, PairUpcoming } from "@/lib/pair/types";
@@ -300,7 +300,7 @@ export async function getPairState(
       requests: [],
       upcoming: { kind: "none" },
       screenOnline: false,
-      ride: null,
+      myGenres: null,
     };
   }
 
@@ -313,11 +313,11 @@ export async function getPairState(
     roomHasOnlineDevice(admin, roomId),
   ]);
   const currentYoutubeId = playback.track?.youtubeId ?? null;
-  const [upcoming, durationMs, ride] = await Promise.all([
+  const [upcoming, durationMs, myGenres] = await Promise.all([
     previewUpcoming(admin, source, roomId, cursorBasis(cursor, currentYoutubeId)),
     trackDurationMs(admin, currentYoutubeId),
     vehicleBranchId && viewerId && source.kind === "room"
-      ? getRideMix(admin, vehicleBranchId, viewerId)
+      ? getMyGenres(admin, vehicleBranchId, viewerId)
       : Promise.resolve(null),
   ]);
 
@@ -335,6 +335,6 @@ export async function getPairState(
     requests,
     upcoming,
     screenOnline,
-    ride,
+    myGenres,
   };
 }

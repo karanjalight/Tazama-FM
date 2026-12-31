@@ -44,13 +44,6 @@ export interface GenreVotes {
   passengers: number;
 }
 
-/** How many passengers picked each genre, most popular first. */
-export function tallyGenres(passengers: readonly (readonly string[])[]): GenreVotes[] {
-  const counts = new Map<string, number>();
-  for (const picks of passengers) for (const g of new Set(picks)) counts.set(g, (counts.get(g) ?? 0) + 1);
-  return [...counts.entries()].map(([genre, n]) => ({ genre, passengers: n })).sort((a, b) => b.passengers - a.passengers);
-}
-
 export function sameGenres(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
 }

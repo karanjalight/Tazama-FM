@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_MIX_GENRES, blendSharedMix, sameGenres, tallyGenres } from "./shared-playlist";
+import { MAX_MIX_GENRES, blendSharedMix, sameGenres } from "./shared-playlist";
 
 const share = (mix: { weighted: string[] }, genre: string) => mix.weighted.filter((g) => g === genre).length;
 
@@ -32,13 +32,6 @@ test("blend: repeats and extra picks can't stuff the vote", () => {
 test("blend: capped, and nothing in means nothing out", () => {
   assert.equal(blendSharedMix([], ["a", "b", "c", "d", "e", "f", "g"].map((g) => [g])).genres.length, MAX_MIX_GENRES);
   assert.deepEqual(blendSharedMix(["play-anything"], []), { genres: [], weighted: [] });
-});
-
-test("tallyGenres counts people, most popular first", () => {
-  assert.deepEqual(tallyGenres([["jazz", "pop"], ["pop"], []]), [
-    { genre: "pop", passengers: 2 },
-    { genre: "jazz", passengers: 1 },
-  ]);
 });
 
 test("sameGenres ignores order", () => {

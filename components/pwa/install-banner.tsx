@@ -9,8 +9,8 @@ import { InstallButton } from "./install-button";
 import { useInstall } from "./use-install";
 
 const DISMISS_KEY = "tazama:install-dismissed";
-/** App surfaces with their own bottom chrome (now-playing bar) — skip there. */
-const HIDDEN_PREFIXES = ["/dashboard", "/rooms", "/player", "/onboarding"];
+/** App surfaces with their own bottom chrome (now-playing bar), or used in passing after a scan — skip there. */
+const HIDDEN_PREFIXES = ["/dashboard", "/rooms", "/player", "/onboarding", "/pair"];
 
 /**
  * Subtle, dismissible install banner. Shown on marketing surfaces when the app

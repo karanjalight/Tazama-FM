@@ -3,7 +3,7 @@
  * + server.
  */
 import type { RoomTrack } from "@/lib/rooms/types";
-import type { PairVehicle, RideMix } from "@/lib/transport/types";
+import type { PairVehicle } from "@/lib/transport/types";
 import type { ScheduleContentSnapshot } from "@/lib/business/schedule-types";
 
 /** Which playback authority is driving a room right now — the kiosk's own
@@ -64,7 +64,7 @@ export interface PairState {
   upcoming: PairUpcoming;
   /** False when no device in the room has checked in recently. */
   screenOnline: boolean;
-  /** Passengers and their picks. Null outside vehicles, and while a schedule or
-   * audio zone (which passengers don't steer) is in charge. */
-  ride: RideMix | null;
+  /** The genres this passenger picked. Null outside vehicles, and while a
+   * schedule or audio zone (which passengers don't steer) is in charge. */
+  myGenres: string[] | null;
 }

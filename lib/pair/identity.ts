@@ -45,6 +45,18 @@ export async function getPairViewer(): Promise<PairViewer> {
   };
 }
 
+/** Someone in a vehicle: only the guest cookie is needed, never a name. Their
+ * name is set only if they chose one on another screen. Null until the cookie
+ * exists (`fetchPairState` sets it when the page opens). */
+export async function resolvePassenger(): Promise<{ id: string; name: string | null } | null> {
+  const store = await cookies();
+  const name = cleanDisplayName(store.get(PAIR_NAME_COOKIE)?.value ?? "");
+  const account = await getRoomViewer();
+  if (account) return { id: account.id, name };
+  const id = verifyGuestCookieValue(store.get(GUEST_COOKIE)?.value ?? "");
+  return id ? { id, name } : null;
+}
+
 /** The actor for a Pair server action, or null if this phone hasn't paired. */
 export async function resolvePairActor(): Promise<{ id: string; name: string } | null> {
   const { viewer, needsPair } = await getPairViewer();

@@ -1,9 +1,9 @@
 "use client";
 
-import * as React from "react";
 import { Check, Plus, Search, Sparkles } from "lucide-react";
 
 import { Cover } from "@/components/cover";
+import { useTrackSearch } from "@/lib/rooms/use-track-search";
 import { cn } from "@/lib/utils";
 import type { RoomTrack } from "@/lib/rooms/types";
 
@@ -21,46 +21,7 @@ export function AddTrackPanel({
   queuedIds: Set<string>;
   onAdd: (track: RoomTrack) => void;
 }) {
-  const [query, setQuery] = React.useState("");
-  const [results, setResults] = React.useState<RoomTrack[] | null>(null);
-  const [searching, setSearching] = React.useState(false);
-  const timerRef = React.useRef<number | null>(null);
-
-  // Clear any pending debounce on unmount.
-  React.useEffect(
-    () => () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-    },
-    [],
-  );
-
-  function onQueryChange(value: string) {
-    setQuery(value);
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-
-    const q = value.trim();
-    if (q.length < 2) {
-      setResults(null);
-      setSearching(false);
-      return;
-    }
-    setSearching(true);
-    timerRef.current = window.setTimeout(async () => {
-      try {
-        const res = await fetch("/api/rooms/search", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ q }),
-        });
-        const data = (await res.json()) as { tracks?: RoomTrack[] };
-        setResults(data.tracks ?? []);
-      } catch {
-        setResults([]);
-      } finally {
-        setSearching(false);
-      }
-    }, 400);
-  }
+  const { query, setQuery, results, searching } = useTrackSearch();
 
   const showing = results ?? suggestions;
   const isSearch = results !== null;
@@ -72,7 +33,7 @@ export function AddTrackPanel({
         <input
           type="text"
           value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Search a song to add"
           className="h-11 w-full rounded-xl border border-input bg-background pr-3 pl-10 text-sm text-foreground outline-none transition-[box-shadow,border-color] placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/30"
         />

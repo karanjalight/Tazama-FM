@@ -5,13 +5,14 @@
  * A pure mirror of the room plus a say in what plays next: see what's playing
  * and showing (signage, ads), request songs that play next without disturbing
  * the playlist, see who's here, react, and optionally listen in sync.
+ * Vehicles have their own, simpler page (passenger-experience.tsx).
  *
  * Never drives venue playback. The only venue-side effect a guest has is a
  * `venue_requests` row, which the room's own advance path claims.
  */
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { BusFront, ListMusic, MonitorPlay, Plus, Volume2, WifiOff, type LucideIcon } from "lucide-react";
+import { ListMusic, MonitorPlay, Plus, Volume2, WifiOff, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Logo } from "@/components/brand/logo";
@@ -20,7 +21,6 @@ import { ReactionBar, type FloatingItem } from "@/components/rooms/room-reaction
 import { HereNowStrip } from "@/components/pair/here-now-strip";
 import { NowShowingCard } from "@/components/pair/now-showing-card";
 import { PairJoinCard } from "@/components/pair/pair-join-card";
-import { RideMixCard } from "@/components/pair/ride-mix-card";
 import { UpNextList } from "@/components/pair/up-next-list";
 import { useZoneChannel } from "@/lib/business/use-zone-channel";
 import { pairChannelName } from "@/lib/rooms/channel";
@@ -35,7 +35,7 @@ import type { RoomTrack, RoomViewer } from "@/lib/rooms/types";
 type Tab = "next" | "request";
 
 function PairHeader({ device, hereCount }: { device: PairDevice; hereCount: number | null }) {
-  const DeviceIcon = device.vehicle ? BusFront : device.kind === "audio" ? Volume2 : MonitorPlay;
+  const DeviceIcon = device.kind === "audio" ? Volume2 : MonitorPlay;
   const { title, place } = pairPlace(device);
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur-xl sm:px-6">
@@ -70,7 +70,6 @@ export function PairExperience({
   needsPair,
   suggestedName,
   initialState,
-  passengerGenres,
 }: {
   device: PairDevice;
   roomId: string;
@@ -78,8 +77,6 @@ export function PairExperience({
   needsPair: boolean;
   suggestedName: string;
   initialState: PairState;
-  /** Genres a passenger can pick from. Empty outside vehicles. */
-  passengerGenres: { value: string; label: string }[];
 }) {
   const router = useRouter();
   const paired = !needsPair;
@@ -189,8 +186,7 @@ export function PairExperience({
             <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
               <WifiOff className="mt-0.5 size-4 shrink-0" />
               <span>
-                {device.vehicle ? "This vehicle's screen looks offline right now." : "Nothing in this room looks online right now."}{" "}
-                Your requests will play once the screen is back.
+                Nothing in this room looks online right now. Your requests will play once the screen is back.
               </span>
             </div>
           )}
@@ -212,18 +208,6 @@ export function PairExperience({
               <ReactionBar onSend={sendReaction} />
             </div>
           </div>
-
-          {state.ride && (
-            <RideMixCard
-              deviceSlug={device.slug}
-              ride={state.ride}
-              genres={passengerGenres}
-              onSaved={() => {
-                channel.sendQueuePing();
-                refresh();
-              }}
-            />
-          )}
 
           <HereNowStrip participants={channel.participants} viewerId={viewer.id} />
         </div>

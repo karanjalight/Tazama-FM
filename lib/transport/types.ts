@@ -41,13 +41,6 @@ export interface PassengerStats {
   byBranch: Record<string, number>;
 }
 
-/** What a passenger's phone shows about the shared playlist. */
-export interface RideMix {
-  onBoard: number;
-  mine: string[];
-  votes: { genre: string; label: string; passengers: number }[];
-}
-
 /** Set on a paired device when its "location" is a vehicle. */
 export interface PairVehicle {
   branchId: string;

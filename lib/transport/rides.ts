@@ -5,17 +5,19 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { FEATURED_GENRES, genreLabel } from "@/lib/genres";
+import { FEATURED_GENRES } from "@/lib/genres";
 import { rideDate, routeLabel } from "@/lib/transport/fleet-rules";
 import {
   MAX_PASSENGER_GENRES,
   ON_BOARD_WINDOW_MS,
   blendSharedMix,
   sameGenres,
-  tallyGenres,
   type SharedMix,
 } from "@/lib/transport/shared-playlist";
-import type { PairVehicle, RideMix, TransportRoute } from "@/lib/transport/types";
+import { buildSuggestions } from "@/lib/rooms/suggestions";
+import { asRoomTrack } from "@/lib/pair/room-track";
+import type { RoomTrack } from "@/lib/rooms/types";
+import type { PairVehicle, TransportRoute } from "@/lib/transport/types";
 
 /** Passengers choose from the featured catalogue only: every genre outside the
  * cache costs a YouTube search, and this list is open to the public. */
@@ -68,15 +70,8 @@ export async function touchRide(admin: SupabaseClient, branchId: string, actorId
   );
 }
 
-export async function getRideMix(admin: SupabaseClient, branchId: string, actorId: string): Promise<RideMix> {
-  const riders = await ridersOnBoard(admin, branchId);
-  return {
-    onBoard: riders.size,
-    mine: riders.get(actorId) ?? [],
-    votes: tallyGenres([...riders.values()])
-      .slice(0, 5)
-      .map((v) => ({ ...v, label: genreLabel(v.genre) })),
-  };
+export async function getMyGenres(admin: SupabaseClient, branchId: string, actorId: string): Promise<string[]> {
+  return (await ridersOnBoard(admin, branchId)).get(actorId) ?? [];
 }
 
 /** Save what a passenger wants to hear, then re-plan the songs not yet played. */
@@ -116,4 +111,40 @@ export async function getVehicleMix(admin: SupabaseClient, roomId: string, house
   if (!branch || !joined || (Array.isArray(joined) && !joined.length)) return null;
   const riders = await ridersOnBoard(admin, branch.id as string);
   return blendSharedMix(houseGenres, [...riders.values()]);
+}
+
+const RECOMMENDED_COUNT = 12;
+const RECENT_COUNT = 30;
+
+/** Songs for a passenger to suggest: from their own genres, or the mix on
+ * board when they haven't picked any. Leaves out what has just played. */
+export async function recommendForPassenger(
+  admin: SupabaseClient,
+  input: { branchId: string; roomId: string; actorId: string | null },
+): Promise<RoomTrack[]> {
+  const [riders, { data: room }, { data: recent }, { data: playback }] = await Promise.all([
+    ridersOnBoard(admin, input.branchId),
+    admin.from("rooms").select("genres").eq("id", input.roomId).maybeSingle(),
+    admin
+      .from("room_queue")
+      .select("track")
+      .eq("room_id", input.roomId)
+      .eq("played", true)
+      .order("created_at", { ascending: false })
+      .limit(RECENT_COUNT),
+    admin.from("room_playback").select("track").eq("room_id", input.roomId).maybeSingle(),
+  ]);
+  const mine = (input.actorId && riders.get(input.actorId)) || [];
+  const mix = blendSharedMix((room?.genres as string[] | null) ?? [], [...riders.values()]);
+  const genres = mine.length ? mine : mix.genres;
+  return buildSuggestions({
+    // A vehicle with no genres of its own and nobody's picks still gets songs.
+    roomGenres: genres.length ? genres : PASSENGER_GENRES.slice(0, MAX_PASSENGER_GENRES).map((g) => g.value),
+    participantGenres: mine.length ? [] : mix.weighted,
+    exclude: [...(recent ?? []), ...(playback ? [playback] : [])]
+      .map((row) => asRoomTrack(row.track)?.youtubeId)
+      .filter((id): id is string => !!id),
+    limit: RECOMMENDED_COUNT,
+    anchorShare: 1,
+  });
 }

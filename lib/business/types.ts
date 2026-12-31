@@ -2,6 +2,7 @@
  * Shared, framework-free types for the Business feature. Safe on client + server.
  */
 import type { RoomTrack } from "@/lib/rooms/types";
+import type { BusinessVertical } from "@/lib/business/verticals";
 import type { TourMeta } from "@/lib/business/onboarding-tour";
 
 export type StaffRole = "admin" | "manager";
@@ -11,6 +12,8 @@ export type BusinessRole = "owner" | StaffRole;
 export interface BusinessViewer {
   businessId: string; // business_profiles.id (the owner's profile id)
   businessName: string;
+  /** Which dashboard this business gets (from its signup industry). */
+  vertical: BusinessVertical;
   role: BusinessRole;
   staffId: string | null; // business_staff.id; null for the owner
   branchIds: string[] | "all"; // "all" for owner/admin; explicit list for manager

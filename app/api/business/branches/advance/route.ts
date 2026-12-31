@@ -5,6 +5,7 @@ import { resolveNextPlaylistTrack } from "@/lib/business/playlist-resolver";
 import { schedulePlaylistPlayRecord } from "@/lib/business/playlist-mix-pool";
 import { getRoomBySlug } from "@/lib/rooms/queries";
 import { buildSuggestions } from "@/lib/rooms/suggestions";
+import { VEHICLE_REFILL, getVehicleMix } from "@/lib/transport/rides";
 import { claimNextRequest } from "@/lib/pair/request-queue";
 import { readPlaylistCursor, writePlaylistCursor } from "@/lib/pair/playlist-cursor-store";
 import { cursorAfterAdvance, cursorBasis } from "@/lib/pair/playlist-cursor";
@@ -116,11 +117,14 @@ export async function POST(request: Request) {
           currentYoutubeId,
         ].filter((id): id is string => !!id);
 
+        // On a vehicle the passengers on board choose the mix (lib/transport).
+        const mix = await getVehicleMix(admin, room.id, room.genres);
         const suggestions = await buildSuggestions({
-          roomGenres: room.genres,
-          participantGenres: [],
+          roomGenres: mix?.genres ?? room.genres,
+          participantGenres: mix?.weighted ?? [],
           exclude,
-          limit: 20,
+          limit: mix ? VEHICLE_REFILL : 20,
+          anchorShare: mix ? 1 : undefined,
         });
 
         if (suggestions.length > 0) {

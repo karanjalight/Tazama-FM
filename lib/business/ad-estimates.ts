@@ -29,11 +29,22 @@ const OCCUPANCY_BY_HOUR = [
   0.06, 0.04, 0.03, 0.02, 0.02, 0.03, 0.06, 0.12, 0.2, 0.26, 0.32, 0.44, 0.62, 0.66, 0.5, 0.38, 0.42, 0.56, 0.72,
   0.8, 0.78, 0.66, 0.46, 0.24,
 ];
+/** Vehicles fill for the morning and evening commute instead. An assumption, not
+ * a measurement: replace it once there is real ridership data. */
+const VEHICLE_OCCUPANCY_BY_HOUR = [
+  0.05, 0.03, 0.02, 0.02, 0.1, 0.4, 0.8, 0.9, 0.8, 0.55, 0.45, 0.45, 0.5, 0.5, 0.45, 0.5, 0.7, 0.9, 0.9, 0.75, 0.55,
+  0.35, 0.2, 0.1,
+];
+/** Room type every vehicle's room is created with (app/business/fleet/actions.ts). */
+const isVehicle = (roomType: string | null | undefined) => (roomType ?? "").toLowerCase() === "vehicle";
 /** Monday … Sunday demand multiplier. */
 const WEEKDAY_FACTOR = [0.85, 0.85, 0.9, 0.95, 1.15, 1.2, 1.0];
+/** Commuting is heaviest on weekdays. */
+const VEHICLE_WEEKDAY_FACTOR = [1, 1, 1, 1, 1, 0.75, 0.5];
 const MAX_OCCUPANCY = 0.95;
 
 const DWELL_MINUTES: [needle: string, minutes: number][] = [
+  ["vehicle", 45],
   ["private", 120],
   ["bar", 90],
   ["lounge", 90],
@@ -56,12 +67,14 @@ export const ESTIMATE_ASSUMPTIONS = [
   { label: "Views", detail: `Room capacity × how full the room is at that hour and weekday × ${Math.round(AD_ATTENTION_RATE * 100)}% who notice the ad × the share of the room's screens that showed it.` },
   { label: "Reach", detail: "Views ÷ how many times one visitor sees the ad during a typical stay (stay length by room type ÷ the campaign's frequency)." },
   { label: "Revenue", detail: `Views ÷ 1,000 × the screen's CPM (KES ${DEFAULT_AD_CPM_KES} when not set), capped at the campaign's daily or total budget.` },
+  { label: "Vehicles", detail: "Seats count as capacity, with assumed peaks of 6–9am and 4–7pm on weekdays and a 45-minute ride." },
   { label: "Defaults", detail: `Rooms without a capacity count as ${DEFAULT_ROOM_CAPACITY} people. Plays are real counts from your screens; views, reach and revenue are estimates.` },
 ] as const;
 
-export function occupancyAt(hour: number, weekday: number): number {
-  const base = OCCUPANCY_BY_HOUR[((hour % 24) + 24) % 24];
-  const factor = WEEKDAY_FACTOR[((weekday % 7) + 7) % 7];
+export function occupancyAt(hour: number, weekday: number, roomType?: string | null): number {
+  const vehicle = isVehicle(roomType);
+  const base = (vehicle ? VEHICLE_OCCUPANCY_BY_HOUR : OCCUPANCY_BY_HOUR)[((hour % 24) + 24) % 24];
+  const factor = (vehicle ? VEHICLE_WEEKDAY_FACTOR : WEEKDAY_FACTOR)[((weekday % 7) + 7) % 7];
   return Math.min(MAX_OCCUPANCY, base * factor);
 }
 
@@ -109,7 +122,7 @@ export function estimateAiringInRoom(input: {
   const { room, hour, weekday, screensShown, frequencyMinutes } = input;
   if (screensShown <= 0) return ZERO_ESTIMATE;
   const share = room.pairedScreens > 0 ? Math.min(1, screensShown / room.pairedScreens) : 1;
-  const views = effectiveCapacity(room.capacity) * occupancyAt(hour, weekday) * AD_ATTENTION_RATE * share;
+  const views = effectiveCapacity(room.capacity) * occupancyAt(hour, weekday, room.roomType) * AD_ATTENTION_RATE * share;
   const exposuresPerVisitor =
     frequencyMinutes != null && frequencyMinutes > 0 ? Math.max(1, dwellMinutesFor(room.roomType) / frequencyMinutes) : 1;
   return {

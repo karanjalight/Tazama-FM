@@ -34,11 +34,12 @@ export default async function BusinessLayout({
   const branches = await listBranches(viewer.businessId);
   const defaultBranch = branches.find((b) => canActOnBranch(viewer, b.id)) ?? null;
 
+  const transport = viewer.vertical === "transport";
   const showStaff = viewer.role !== "manager";
-  const roleLabel = ROLE_LABEL[viewer.role] ?? viewer.role;
+  const roleLabel = transport && viewer.role === "owner" ? "Sacco Owner" : (ROLE_LABEL[viewer.role] ?? viewer.role);
 
   return (
-    <BusinessTourProvider role={viewer.role} tourMeta={viewer.tourMeta ?? null}>
+    <BusinessTourProvider role={viewer.role} tourMeta={viewer.tourMeta ?? null} enabled={!transport}>
       <div className="min-h-dvh bg-background text-foreground">
         {/* Desktop sidebar */}
         <aside className="fixed inset-y-0 left-0 hidden w-72 shrink-0 flex-col border-r border-border bg-section-alt/60 p-4 sm:flex">
@@ -66,7 +67,7 @@ export default async function BusinessLayout({
           </div> */}
 
           <div className="no-scrollbar mt-6 min-h-0 flex-1 overflow-y-auto">
-            <BusinessSidebarNav showStaff={showStaff} defaultBranchSlug={defaultBranch?.slug ?? null} />
+            <BusinessSidebarNav vertical={viewer.vertical} showStaff={showStaff} defaultBranchSlug={defaultBranch?.slug ?? null} />
           </div>
 
           <div className="border-t border-border pt-4">
@@ -104,7 +105,7 @@ export default async function BusinessLayout({
               <Logo />
             </Link>
             <div className="flex items-center gap-3">
-              <TourHelpMenu className="size-8" />
+              {!transport && <TourHelpMenu className="size-8" />}
               <span className="max-w-32 truncate text-sm font-medium text-foreground">
                 {viewer.businessName}
               </span>
@@ -117,23 +118,26 @@ export default async function BusinessLayout({
           </div>
         </header>
 
-        <BusinessBottomNav showStaff={showStaff} defaultBranchSlug={defaultBranch?.slug ?? null} />
+        <BusinessBottomNav vertical={viewer.vertical} showStaff={showStaff} defaultBranchSlug={defaultBranch?.slug ?? null} />
 
         <main className="sm:pl-72">
           <div className="sticky top-0 z-10 hidden items-center justify-end gap-3 border-b border-border bg-background/85 px-6 py-3 backdrop-blur-xl sm:flex lg:px-10">
             <div className="flex shrink-0 items-center gap-3">
               <ThemeToggle className="rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-foreground" />
-              <TourHelpMenu />
-              <button
-                type="button"
-                aria-label="Notifications"
-                className="relative grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <Bell className="size-4" />
-                <span className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-brand font-mono text-[10px] font-semibold text-white">
-                  3
-                </span>
-              </button>
+              {!transport && <TourHelpMenu />}
+              {/* Placeholder count until notifications exist; not shown to saccos. */}
+              {!transport && (
+                <button
+                  type="button"
+                  aria-label="Notifications"
+                  className="relative grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <Bell className="size-4" />
+                  <span className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-brand font-mono text-[10px] font-semibold text-white">
+                    3
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 className="flex items-center gap-2.5 rounded-full py-1 pr-1 pl-1 transition-colors hover:bg-muted"

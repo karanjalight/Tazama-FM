@@ -8,6 +8,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { verticalForIndustry } from "@/lib/business/verticals";
 import type { BusinessViewer } from "@/lib/business/types";
 import { parseTourMeta, TOUR_META_KEY } from "@/lib/business/onboarding-tour";
 import { CHECKLIST_META_KEY, parseChecklistDismissedAt } from "@/lib/business/onboarding-checklist";
@@ -34,6 +35,7 @@ export async function getBusinessViewer(): Promise<BusinessViewer | null> {
     return {
       businessId: profile.id,
       businessName: profile.business.businessName,
+      vertical: verticalForIndustry(profile.business.industry),
       role: "owner",
       staffId: null,
       branchIds: "all",
@@ -72,7 +74,7 @@ export async function getBusinessViewer(): Promise<BusinessViewer | null> {
 
   const { data: business } = await admin
     .from("business_profiles")
-    .select("business_name")
+    .select("business_name, industry")
     .eq("id", staff.business_id)
     .maybeSingle();
   if (!business) return null;
@@ -89,6 +91,7 @@ export async function getBusinessViewer(): Promise<BusinessViewer | null> {
   return {
     businessId: staff.business_id,
     businessName: business.business_name,
+    vertical: verticalForIndustry(business.industry),
     role: staff.role,
     staffId: staff.id,
     branchIds,

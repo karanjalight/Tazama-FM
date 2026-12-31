@@ -6,6 +6,7 @@ import { Field } from "./field";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { industries } from "@/lib/auth/industries";
+import { verticalForIndustry } from "@/lib/business/verticals";
 import type { FieldErrors } from "@/lib/auth/validation";
 
 export interface BusinessValues {
@@ -25,12 +26,13 @@ export function BusinessFields({
   errors: FieldErrors;
   disabled?: boolean;
 }) {
+  const transport = verticalForIndustry(values.industry) === "transport";
   return (
     <div className="space-y-4">
       <Field
         id="businessName"
-        label="Business name"
-        placeholder="Sunset Lounge"
+        label={transport ? "Sacco or company name" : "Business name"}
+        placeholder={transport ? "Umoja Sacco" : "Sunset Lounge"}
         icon={<Building2 />}
         value={values.businessName}
         onValueChange={(v) => onChange("businessName", v)}

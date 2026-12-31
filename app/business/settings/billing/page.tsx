@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Billing & Plans" };
 export default async function Page() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "transport") redirect("/business/settings/business");
 
   const billing = await getBillingSummary(viewer.businessId);
 

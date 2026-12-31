@@ -10,7 +10,15 @@ import { Button } from "@/components/ui/button";
  * song requests) without any login — scan the QR or tap the link, matching
  * the frictionless guest entry the room page itself already supports.
  */
-export function BranchShareCard({ roomUrl }: { roomUrl: string }) {
+export function BranchShareCard({
+  roomUrl,
+  title = "Let customers request songs",
+  hint = "Anyone can scan this or open the link — no account needed.",
+}: {
+  roomUrl: string;
+  title?: string;
+  hint?: string;
+}) {
   const [copied, setCopied] = React.useState(false);
 
   async function handleCopy() {
@@ -38,10 +46,10 @@ export function BranchShareCard({ roomUrl }: { roomUrl: string }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
           <QrCode className="size-4 text-brand" />
-          Let customers request songs
+          {title}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Anyone can scan this or open the link — no account needed.
+          {hint}
         </p>
         <div className="mt-2 flex items-center gap-2">
           <code className="min-w-0 flex-1 truncate rounded-lg border border-dashed border-border bg-muted/50 px-3 py-2 font-mono text-xs text-foreground">

@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Audience Insights — Business Dashb
 export default async function AudiencePage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "transport") redirect("/business/passengers");
 
   return <AudienceWorkspace />;
 }

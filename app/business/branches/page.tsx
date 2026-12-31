@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Locations — Business Dashboard" };
 export default async function BranchesPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "transport") redirect("/business/fleet");
 
   const locations = await listLocationSummaries(viewer.businessId);
   const stats = buildLocationStats(locations);

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { PairExperience } from "@/components/pair/pair-experience";
 import { PairUnavailable } from "@/components/pair/pair-unavailable";
 import { getPairViewer } from "@/lib/pair/identity";
+import { PASSENGER_GENRES } from "@/lib/transport/rides";
 import { getPairDeviceBySlug, getPairState } from "@/lib/pair/queries";
 
 // Live venue state and per-phone cookies — always render fresh.
@@ -44,7 +45,7 @@ export default async function PairWithDevicePage({ params }: { params: Promise<{
   }
 
   const { viewer, needsPair, suggestedName } = await getPairViewer();
-  const initialState = await getPairState(device.roomId, needsPair ? null : viewer.id);
+  const initialState = await getPairState(device.roomId, needsPair ? null : viewer.id, device.vehicle?.branchId ?? null);
 
   return (
     <PairExperience
@@ -54,6 +55,7 @@ export default async function PairWithDevicePage({ params }: { params: Promise<{
       needsPair={needsPair}
       suggestedName={suggestedName}
       initialState={initialState}
+      passengerGenres={device.vehicle ? PASSENGER_GENRES : []}
     />
   );
 }

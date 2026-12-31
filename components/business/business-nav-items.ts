@@ -1,7 +1,10 @@
+import type { BusinessVertical } from "@/lib/business/verticals";
 import type { TourTargetId } from "@/lib/business/onboarding-tour";
 import {
   LayoutDashboard,
   Building2,
+  BusFront,
+  Route,
   DoorOpen,
   MonitorPlay,
   AudioLines,
@@ -82,6 +85,41 @@ export const BUSINESS_NAV_SECTIONS: BusinessNavSection[] = [
   },
 ];
 
+/**
+ * Saccos: a fleet instead of locations. Leaves out Analytics, Audience,
+ * Reports, Billing and Integrations until those show real data; "Passengers"
+ * and "Ad performance" already do.
+ */
+export const TRANSPORT_NAV_SECTIONS: BusinessNavSection[] = [
+  {
+    label: "Fleet",
+    items: [
+      { label: "Vehicles", href: "/business/fleet", icon: BusFront },
+      { label: "Routes", href: "/business/routes", icon: Route },
+      { label: "Passengers", href: "/business/passengers", icon: UsersRound },
+    ],
+  },
+  {
+    label: "On board",
+    items: [
+      { label: "Content Library", href: "/business/content-library", icon: Library },
+      { label: "Playlists", href: "/business/playlists", icon: ListMusic },
+      { label: "Schedules", href: "/business/branches/:branchId/schedules", icon: CalendarClock },
+      { label: "Announcements", href: "/business/announcements", icon: Megaphone },
+    ],
+  },
+  {
+    label: "Ad revenue",
+    items: [
+      { label: "Advertising", href: "/business/advertisements", icon: Megaphone },
+      { label: "Campaigns", href: "/business/advertisements/campaigns", icon: Target },
+      { label: "Ad Library", href: "/business/advertisements/library", icon: Clapperboard },
+      { label: "Inventory", href: "/business/advertisements/inventory", icon: Rows3 },
+      { label: "Ad performance", href: "/business/advertisements/performance", icon: TrendingUp },
+    ],
+  },
+];
+
 /** Staff nav item is conditional on role — kept separate like the section items above it. */
 export const STAFF_NAV_ITEM: BusinessNavItem = {
   label: "Team",
@@ -100,6 +138,18 @@ export function settingsSection(showStaff: boolean): BusinessNavSection {
       { label: "Business Settings", href: "/business/settings/business", icon: Settings, tourId: "business-settings" },
     ],
   };
+}
+
+export function navSections(vertical: BusinessVertical, showStaff: boolean): BusinessNavSection[] {
+  if (vertical === "venue") return [...BUSINESS_NAV_SECTIONS, settingsSection(showStaff)];
+  const settings: BusinessNavSection = {
+    label: "Settings",
+    items: [
+      ...(showStaff ? [STAFF_NAV_ITEM] : []),
+      { label: "Sacco Settings", href: "/business/settings/business", icon: Settings },
+    ],
+  };
+  return [...TRANSPORT_NAV_SECTIONS, settings];
 }
 
 /** Whether a nav item should be highlighted for the current pathname. */

@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import type { BusinessVertical } from "@/lib/business/verticals";
 import {
-  BUSINESS_NAV_SECTIONS,
   OVERVIEW_NAV_ITEM,
   isBusinessNavActive,
+  navSections,
   resolveNavHref,
-  settingsSection,
   type BusinessNavItem,
 } from "./business-nav-items";
 import { cn } from "@/lib/utils";
@@ -67,10 +67,12 @@ function NavRow({ item, active }: { item: BusinessNavItem; active: boolean }) {
 
 /** Path-aware business nav, shared by the desktop sidebar and the mobile bar. */
 export function BusinessSidebarNav({
+  vertical,
   showStaff,
   defaultBranchSlug,
   orientation = "vertical",
 }: {
+  vertical: BusinessVertical;
   showStaff: boolean;
   /** The viewer's first reachable branch — substituted into per-branch nav
    * items (Rooms & Zones, Screens & Devices, Audio Zones, Schedules), which
@@ -79,8 +81,7 @@ export function BusinessSidebarNav({
   orientation?: "vertical" | "horizontal";
 }) {
   const pathname = usePathname() ?? "";
-  const rawSections = [...BUSINESS_NAV_SECTIONS, settingsSection(showStaff)];
-  const sections = rawSections.map((section) => ({
+  const sections = navSections(vertical, showStaff).map((section) => ({
     ...section,
     items: section.items.map((item) => resolveNavHref(item, defaultBranchSlug)),
   }));

@@ -152,3 +152,11 @@ test("projectCampaignDelivery: overnight window length", () => {
   });
   assert.equal(p.airingsPerDay, 8);
 });
+
+test("vehicles peak at commuting hours, on weekdays; venues are unchanged", () => {
+  assert.ok(occupancyAt(7, 0, "Vehicle") > occupancyAt(12, 0, "Vehicle"));
+  assert.ok(occupancyAt(7, 0, "Vehicle") > occupancyAt(7, 6, "Vehicle"));
+  assert.ok(occupancyAt(7, 0, "Vehicle") > occupancyAt(7, 0));
+  assert.equal(occupancyAt(19, 4, "Bar"), occupancyAt(19, 4));
+  assert.equal(dwellMinutesFor("Vehicle"), 45);
+});

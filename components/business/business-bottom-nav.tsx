@@ -15,8 +15,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Building2, Library, Plus, Menu, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Building2, BusFront, Library, Plus, Menu, type LucideIcon } from "lucide-react";
 
+import type { BusinessVertical } from "@/lib/business/verticals";
 import { BusinessSidebarNav } from "./business-sidebar-nav";
 import { isBusinessNavActive, type BusinessNavItem } from "./business-nav-items";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -30,6 +31,7 @@ const OVERVIEW: BusinessNavItem = { label: "Overview", href: "/business/dashboar
 // bottom bar has no such tie-breaker, so this tab only lights up on the
 // branches list itself.
 const LOCATIONS: BusinessNavItem = { label: "Locations", href: "/business/branches", icon: Building2, exact: true };
+const VEHICLES: BusinessNavItem = { label: "Vehicles", href: "/business/fleet", icon: BusFront };
 const CONTENT: BusinessNavItem = { label: "Content", href: "/business/content-library", icon: Library };
 
 function TabLink({ item, active }: { item: BusinessNavItem; active: boolean }) {
@@ -47,16 +49,22 @@ function TabLink({ item, active }: { item: BusinessNavItem; active: boolean }) {
 }
 
 export function BusinessBottomNav({
+  vertical,
   showStaff,
   defaultBranchSlug,
 }: {
+  vertical: BusinessVertical;
   showStaff: boolean;
   defaultBranchSlug: string | null;
 }) {
   const pathname = usePathname() ?? "";
   const [moreOpen, setMoreOpen] = React.useState(false);
 
-  const createHref = defaultBranchSlug ? `/business/branches/${defaultBranchSlug}/schedules/new` : "/business/branches";
+  const transport = vertical === "transport";
+  const places = transport ? VEHICLES : LOCATIONS;
+  const createHref = transport
+    ? "/business/fleet?add=1"
+    : defaultBranchSlug ? `/business/branches/${defaultBranchSlug}/schedules/new` : "/business/branches";
 
   return (
     <nav
@@ -64,12 +72,12 @@ export function BusinessBottomNav({
       className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-border bg-background/95 px-2 backdrop-blur-xl sm:hidden"
     >
       <TabLink item={OVERVIEW} active={isBusinessNavActive(OVERVIEW, pathname)} />
-      <TabLink item={LOCATIONS} active={isBusinessNavActive(LOCATIONS, pathname)} />
+      <TabLink item={places} active={isBusinessNavActive(places, pathname)} />
 
       <div className="flex flex-1 justify-center">
         <Link
           href={createHref}
-          aria-label="Create a schedule"
+          aria-label={transport ? "Add a vehicle" : "Create a schedule"}
           className="inline-flex size-16 -translate-y-4 items-center justify-center rounded-full bg-brand-strong text-white shadow-lift transition-colors hover:bg-[#a82420]"
         >
           <Plus className="size-7" />
@@ -88,7 +96,7 @@ export function BusinessBottomNav({
             <SheetTitle>Menu</SheetTitle>
           </SheetHeader>
           <div className="overflow-y-auto px-4 pb-4" onClick={() => setMoreOpen(false)}>
-            <BusinessSidebarNav showStaff={showStaff} defaultBranchSlug={defaultBranchSlug} />
+            <BusinessSidebarNav vertical={vertical} showStaff={showStaff} defaultBranchSlug={defaultBranchSlug} />
           </div>
         </SheetContent>
       </Sheet>

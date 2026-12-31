@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Add Location — Business Dashboard"
 export default async function NewLocationPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "transport") redirect("/business/fleet?add=1");
 
   return <CreateLocationWizard businessName={viewer.businessName} />;
 }

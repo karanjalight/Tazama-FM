@@ -12,6 +12,7 @@ import { genreLabel } from "@/lib/genres";
 import { asRoomTrack } from "@/lib/pair/room-track";
 import { cursorBasis, upcomingIndices } from "@/lib/pair/playlist-cursor";
 import { readPlaylistCursor } from "@/lib/pair/playlist-cursor-store";
+import { getPairVehicle, getRideMix } from "@/lib/transport/rides";
 import { resolveRoomSource, sourceRoomIds, type RoomSource } from "@/lib/pair/room-source";
 import type { ScheduleContentSnapshot } from "@/lib/business/schedule-types";
 import type { PairDevice, PairRequest, PairSource, PairState, PairUpcoming } from "@/lib/pair/types";
@@ -41,11 +42,12 @@ export async function getPairDeviceBySlug(slug: string): Promise<PairDevice | nu
     branch_id: string;
   };
 
-  const [{ data: room }, { data: branch }] = await Promise.all([
+  const [{ data: room }, { data: branch }, vehicle] = await Promise.all([
     row.room_id
       ? admin.from("rooms").select("name").eq("id", row.room_id).maybeSingle()
       : Promise.resolve({ data: null as { name: string } | null }),
     admin.from("branches").select("name").eq("id", row.branch_id).maybeSingle(),
+    getPairVehicle(admin, row.branch_id),
   ]);
 
   return {
@@ -56,6 +58,7 @@ export async function getPairDeviceBySlug(slug: string): Promise<PairDevice | nu
     roomId: row.room_id,
     roomName: (room as { name: string } | null)?.name ?? null,
     branchName: (branch as { name: string } | null)?.name ?? null,
+    vehicle,
   };
 }
 
@@ -283,7 +286,11 @@ async function previewUpcoming(
   return mixOf((room?.genres as string[] | null) ?? []);
 }
 
-export async function getPairState(roomId: string, viewerId: string | null): Promise<PairState> {
+export async function getPairState(
+  roomId: string,
+  viewerId: string | null,
+  vehicleBranchId: string | null = null,
+): Promise<PairState> {
   const admin = createAdminClient();
   if (!admin) {
     return {
@@ -293,6 +300,7 @@ export async function getPairState(roomId: string, viewerId: string | null): Pro
       requests: [],
       upcoming: { kind: "none" },
       screenOnline: false,
+      ride: null,
     };
   }
 
@@ -305,9 +313,12 @@ export async function getPairState(roomId: string, viewerId: string | null): Pro
     roomHasOnlineDevice(admin, roomId),
   ]);
   const currentYoutubeId = playback.track?.youtubeId ?? null;
-  const [upcoming, durationMs] = await Promise.all([
+  const [upcoming, durationMs, ride] = await Promise.all([
     previewUpcoming(admin, source, roomId, cursorBasis(cursor, currentYoutubeId)),
     trackDurationMs(admin, currentYoutubeId),
+    vehicleBranchId && viewerId && source.kind === "room"
+      ? getRideMix(admin, vehicleBranchId, viewerId)
+      : Promise.resolve(null),
   ]);
 
   return {
@@ -324,5 +335,6 @@ export async function getPairState(roomId: string, viewerId: string | null): Pro
     requests,
     upcoming,
     screenOnline,
+    ride,
   };
 }

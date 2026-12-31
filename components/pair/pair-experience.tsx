@@ -11,7 +11,7 @@
  */
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ListMusic, MonitorPlay, Plus, Volume2, WifiOff, type LucideIcon } from "lucide-react";
+import { BusFront, ListMusic, MonitorPlay, Plus, Volume2, WifiOff, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Logo } from "@/components/brand/logo";
@@ -20,10 +20,12 @@ import { ReactionBar, type FloatingItem } from "@/components/rooms/room-reaction
 import { HereNowStrip } from "@/components/pair/here-now-strip";
 import { NowShowingCard } from "@/components/pair/now-showing-card";
 import { PairJoinCard } from "@/components/pair/pair-join-card";
+import { RideMixCard } from "@/components/pair/ride-mix-card";
 import { UpNextList } from "@/components/pair/up-next-list";
 import { useZoneChannel } from "@/lib/business/use-zone-channel";
 import { pairChannelName } from "@/lib/rooms/channel";
 import { usePairLive } from "@/lib/pair/use-pair-live";
+import { pairPlace } from "@/lib/pair/place";
 import { usePhoneListen } from "@/lib/pair/use-phone-listen";
 import { removeRequest, requestSong, toggleRequestLike } from "@/app/pair/actions";
 import { cn } from "@/lib/utils";
@@ -33,8 +35,8 @@ import type { RoomTrack, RoomViewer } from "@/lib/rooms/types";
 type Tab = "next" | "request";
 
 function PairHeader({ device, hereCount }: { device: PairDevice; hereCount: number | null }) {
-  const DeviceIcon = device.kind === "audio" ? Volume2 : MonitorPlay;
-  const place = [device.roomName, device.branchName].filter(Boolean).join(" · ");
+  const DeviceIcon = device.vehicle ? BusFront : device.kind === "audio" ? Volume2 : MonitorPlay;
+  const { title, place } = pairPlace(device);
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur-xl sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
@@ -42,7 +44,7 @@ function PairHeader({ device, hereCount }: { device: PairDevice; hereCount: numb
           <DeviceIcon className="size-4" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-base font-semibold text-foreground">{device.name}</p>
+          <p className="truncate text-base font-semibold text-foreground">{title}</p>
           {place && <p className="truncate text-xs text-muted-foreground">{place}</p>}
         </div>
       </div>
@@ -68,6 +70,7 @@ export function PairExperience({
   needsPair,
   suggestedName,
   initialState,
+  passengerGenres,
 }: {
   device: PairDevice;
   roomId: string;
@@ -75,6 +78,8 @@ export function PairExperience({
   needsPair: boolean;
   suggestedName: string;
   initialState: PairState;
+  /** Genres a passenger can pick from. Empty outside vehicles. */
+  passengerGenres: { value: string; label: string }[];
 }) {
   const router = useRouter();
   const paired = !needsPair;
@@ -183,7 +188,10 @@ export function PairExperience({
           {!state.screenOnline && (
             <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
               <WifiOff className="mt-0.5 size-4 shrink-0" />
-              <span>Nothing in this room looks online right now. Your requests will play once the screen is back.</span>
+              <span>
+                {device.vehicle ? "This vehicle's screen looks offline right now." : "Nothing in this room looks online right now."}{" "}
+                Your requests will play once the screen is back.
+              </span>
             </div>
           )}
 
@@ -204,6 +212,18 @@ export function PairExperience({
               <ReactionBar onSend={sendReaction} />
             </div>
           </div>
+
+          {state.ride && (
+            <RideMixCard
+              deviceSlug={device.slug}
+              ride={state.ride}
+              genres={passengerGenres}
+              onSaved={() => {
+                channel.sendQueuePing();
+                refresh();
+              }}
+            />
+          )}
 
           <HereNowStrip participants={channel.participants} viewerId={viewer.id} />
         </div>

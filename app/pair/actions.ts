@@ -13,6 +13,7 @@ import { getRoomViewer } from "@/lib/rooms/viewer";
 import { ensureGuestCookie } from "@/lib/rooms/guest-actions";
 import { PAIR_NAME_COOKIE, resolvePairActor } from "@/lib/pair/identity";
 import { getPairDeviceBySlug, getPairState, readSourcePlayback } from "@/lib/pair/queries";
+import { saveRideGenres, touchRide } from "@/lib/transport/rides";
 import { resolveRoomSource, sourceRoomIds } from "@/lib/pair/room-source";
 import { checkRequest, cleanDisplayName } from "@/lib/pair/request-rules";
 import type { PairState } from "@/lib/pair/types";
@@ -138,5 +139,27 @@ export async function fetchPairState(deviceSlug: string): Promise<PairState | nu
   const device = await getPairDeviceBySlug(deviceSlug);
   if (!device?.roomId) return null;
   const actor = await resolvePairActor();
-  return getPairState(device.roomId, actor?.id ?? null);
+  if (device.vehicle && actor) {
+    const admin = createAdminClient();
+    if (admin) await touchRide(admin, device.vehicle.branchId, actor.id);
+  }
+  return getPairState(device.roomId, actor?.id ?? null, device.vehicle?.branchId ?? null);
+}
+
+/** What this passenger wants to hear on the vehicle they're in. */
+export async function setRideGenres(deviceSlug: string, genres: string[]): Promise<ActionResult> {
+  const actor = await resolvePairActor();
+  if (!actor) return NOT_PAIRED;
+  const parsed = z.array(z.string().max(60)).max(20).safeParse(genres);
+  const device = await getPairDeviceBySlug(deviceSlug);
+  const admin = createAdminClient();
+  if (!parsed.success || !device?.vehicle || !device.roomId || !admin) {
+    return { ok: false, error: "This vehicle isn't available right now." };
+  }
+  return saveRideGenres(admin, {
+    branchId: device.vehicle.branchId,
+    roomId: device.roomId,
+    actorId: actor.id,
+    genres: parsed.data,
+  });
 }

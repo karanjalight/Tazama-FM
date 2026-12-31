@@ -49,8 +49,11 @@ interface TourSession {
 export function BusinessTourProvider({
   role,
   tourMeta,
+  enabled,
   children,
 }: {
+  /** The tour walks the venue sidebar, so other verticals turn it off. */
+  enabled: boolean;
   role: TourRole;
   tourMeta: TourMeta | null;
   children: React.ReactNode;
@@ -79,12 +82,12 @@ export function BusinessTourProvider({
   );
 
   React.useEffect(() => {
-    if (autoLaunchHandled || !shouldAutoLaunch({ meta: tourMeta, pathname })) return;
+    if (!enabled || autoLaunchHandled || !shouldAutoLaunch({ meta: tourMeta, pathname })) return;
     const timer = window.setTimeout(() => {
       if (!autoLaunchHandled) open("auto");
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [pathname, tourMeta, open]);
+  }, [enabled, pathname, tourMeta, open]);
 
   const goTo = (index: number) => {
     if (!session.open || index < 0 || index >= steps.length || index === session.index) return;

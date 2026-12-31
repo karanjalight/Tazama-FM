@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BusFront, CheckCircle2, Circle, Clapperboard, Coins, Signal, Users, UsersRound } from "lucide-react";
 
 import { formatCount, formatKes } from "@/components/business/advertisements/format";
+import { PendingAdsNotice } from "@/components/business/network/pending-ads-notice";
 import { FleetTable } from "@/components/business/transport/fleet-table";
 import { TopGenres } from "@/components/business/transport/top-genres";
 import { StatTile, type StatItem } from "@/components/business/stat-tile";
@@ -54,6 +55,8 @@ export async function TransportDashboard({ viewer }: { viewer: BusinessViewer })
           <Link href="/business/fleet?add=1" className={buttonVariants({ variant: "brand", size: "lg" })}>Add vehicle</Link>
         )}
       </header>
+
+      {viewer.role !== "manager" && <PendingAdsNotice businessId={viewer.businessId} />}
 
       {viewer.role !== "manager" && steps.some((s) => !s.done) && (
         <section className="rounded-2xl border border-border bg-card p-5">

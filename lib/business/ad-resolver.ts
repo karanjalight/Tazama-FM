@@ -17,6 +17,7 @@ import {
   type SourceHistory,
 } from "@/lib/business/ad-scheduling";
 import type { PlaybackSource } from "@/lib/business/ad-playback";
+import { approvedCampaignsFor } from "@/lib/network/serving";
 
 export interface ResolvedPlayer {
   roomId: string;
@@ -91,6 +92,8 @@ export interface DueCampaign {
   frequencyMinutes: number | null;
   displaySeconds: number | null;
   creative: ContentItem;
+  /** Bought by another business through the ad network. */
+  fromNetwork: boolean;
 }
 
 interface CampaignCandidateRow {
@@ -126,16 +129,20 @@ export async function findDueCampaign(
   for (const res of [byRoom, byZone, byLocation, byScreen]) {
     for (const r of (res.data ?? []) as { campaign_id: string }[]) ids.add(r.campaign_id);
   }
-  if (!ids.size) return null;
-
-  const { data } = await admin
-    .from("campaigns")
-    .select("*")
-    .in("id", [...ids])
-    .eq("business_id", player.businessId)
-    .eq("status", "active");
   const local = localDateParts(player.timezone, now);
-  const live = ((data ?? []) as CampaignCandidateRow[]).filter((c) =>
+  // Outside ads are booked per screen, so an unpaired browser never gets one.
+  const networkIds = player.deviceId
+    ? await approvedCampaignsFor(admin, { deviceId: player.deviceId, businessId: player.businessId, local })
+    : [];
+  if (!ids.size && !networkIds.length) return null;
+
+  const [own, network] = await Promise.all([
+    ids.size
+      ? admin.from("campaigns").select("*").in("id", [...ids]).eq("business_id", player.businessId).eq("status", "active")
+      : { data: [] },
+    networkIds.length ? admin.from("campaigns").select("*").in("id", networkIds).eq("status", "active") : { data: [] },
+  ]);
+  const live = ([...(own.data ?? []), ...(network.data ?? [])] as CampaignCandidateRow[]).filter((c) =>
     isWithinCampaignWindow(
       { startDate: c.start_date, endDate: c.end_date, activeStartTime: c.active_start_time, activeEndTime: c.active_end_time },
       local,
@@ -180,7 +187,7 @@ export async function findDueCampaign(
 
   for (const candidate of ranked) {
     if (!candidate.creative_id) continue;
-    const creative = await getContentItem(player.businessId, candidate.creative_id);
+    const creative = await getContentItem(candidate.business_id, candidate.creative_id);
     if (!creative || creative.status !== "approved") continue; // an unapproved creative never airs
     return {
       id: candidate.id,
@@ -189,6 +196,7 @@ export async function findDueCampaign(
       frequencyMinutes: candidate.frequencyMinutes,
       displaySeconds: candidate.display_seconds ?? null,
       creative,
+      fromNetwork: networkIds.includes(candidate.id),
     };
   }
   return null;

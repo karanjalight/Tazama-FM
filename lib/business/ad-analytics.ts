@@ -480,6 +480,8 @@ export async function computeLiveAdStatus(ctx: AdContext | null, now: Date = new
     const page = (data ?? []) as { campaign_id: string | null; room_id: string | null }[];
     for (const row of page) {
       if (row.room_id && !ctx.roomById.has(row.room_id)) continue;
+      // Ads sold through the network are counted on the Outside ads page.
+      if (row.campaign_id && !ctx.campaignById.has(row.campaign_id)) continue;
       totalPlaysToday += 1;
       if (row.campaign_id) playsToday[row.campaign_id] = (playsToday[row.campaign_id] ?? 0) + 1;
     }
@@ -490,13 +492,21 @@ export async function computeLiveAdStatus(ctx: AdContext | null, now: Date = new
   const creativeIds = [...new Set(open.map((b) => b.content_item_id).filter((id): id is string => !!id))];
   const zoneIds = open.filter((b) => b.source_kind === "zone").map((b) => b.source_id);
   const scheduleIds = open.filter((b) => b.source_kind === "schedule").map((b) => b.source_id);
-  const [creativesRes, zonesRes, schedulesRes] = await Promise.all([
+  const outsideIds = [...new Set(open.map((b) => b.campaign_id).filter((id): id is string => !!id && !ctx.campaignById.has(id)))];
+  const [creativesRes, zonesRes, schedulesRes, outsideRes] = await Promise.all([
     creativeIds.length
       ? ctx.admin.from("content_items").select("id, title, content_type").in("id", creativeIds)
       : Promise.resolve({ data: [] }),
     zoneIds.length ? ctx.admin.from("audio_zones").select("id, name").in("id", zoneIds) : Promise.resolve({ data: [] }),
     scheduleIds.length ? ctx.admin.from("schedules").select("id, name").in("id", scheduleIds) : Promise.resolve({ data: [] }),
+    outsideIds.length ? ctx.admin.from("campaigns").select("id, name, advertiser_name").in("id", outsideIds) : Promise.resolve({ data: [] }),
   ]);
+  const outside = new Map(
+    ((outsideRes.data ?? []) as { id: string; name: string; advertiser_name: string | null }[]).map((c) => [
+      c.id,
+      { name: c.name, advertiserName: c.advertiser_name },
+    ]),
+  );
   const creatives = new Map(((creativesRes.data ?? []) as { id: string; title: string; content_type: AdContentType }[]).map((c) => [c.id, c]));
   const sourceNames = new Map<string, string>([
     ...((zonesRes.data ?? []) as { id: string; name: string }[]).map((z) => [z.id, `Zone: ${z.name}`] as [string, string]),
@@ -510,7 +520,7 @@ export async function computeLiveAdStatus(ctx: AdContext | null, now: Date = new
       return (b.room_ids ?? []).length === 0 || (b.room_ids ?? []).some((id) => ctx.roomById.has(id));
     })
     .map((b) => {
-      const campaign = b.campaign_id ? ctx.campaignById.get(b.campaign_id) : undefined;
+      const campaign = b.campaign_id ? (ctx.campaignById.get(b.campaign_id) ?? outside.get(b.campaign_id)) : undefined;
       const creative = b.content_item_id ? creatives.get(b.content_item_id) : undefined;
       const screenIds = b.screen_ids ?? [];
       let placeLabel: string;

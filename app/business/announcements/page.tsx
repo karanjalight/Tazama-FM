@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Announcements — Business Dashboard
 export default async function AnnouncementsPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/dashboard");
 
   const [announcements, targetOptions] = await Promise.all([
     listAnnouncements(viewer.businessId),

@@ -4,7 +4,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { UploadCloud } from "lucide-react";
 
-import { uploadAdCreative } from "@/app/business/advertisements/actions";
+import { uploadAd } from "@/components/business/advertisements/upload-ad";
 import {
   Dialog,
   DialogContent,
@@ -17,14 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VioletButton } from "@/components/business/branches/new/violet-button";
 
-type CreativeContentType = "video" | "image" | "audio";
-
-function contentTypeForFile(file: File): CreativeContentType {
-  if (file.type.startsWith("video/")) return "video";
-  if (file.type.startsWith("audio/")) return "audio";
-  return "image";
-}
-
 export function UploadCreativeDialog({
   open,
   onOpenChange,
@@ -36,43 +28,19 @@ export function UploadCreativeDialog({
 }) {
   const [name, setName] = React.useState("");
   const [file, setFile] = React.useState<File | null>(null);
-  const [durationSeconds, setDurationSeconds] = React.useState<number | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   function reset() {
     setName("");
     setFile(null);
-    setDurationSeconds(null);
     if (inputRef.current) inputRef.current.value = "";
-  }
-
-  // Best-effort real-duration probe, same technique as Content Library's own
-  // upload dialog — an image has no natural duration and never reaches this.
-  function handleFileChange(next: File | null) {
-    setFile(next);
-    setDurationSeconds(null);
-    if (!next || !/^(video|audio)\//.test(next.type)) return;
-    const el = document.createElement(next.type.startsWith("video/") ? "video" : "audio");
-    const url = URL.createObjectURL(next);
-    el.preload = "metadata";
-    el.src = url;
-    el.onloadedmetadata = () => {
-      if (Number.isFinite(el.duration)) setDurationSeconds(el.duration);
-      URL.revokeObjectURL(url);
-    };
-    el.onerror = () => URL.revokeObjectURL(url);
   }
 
   async function handleUpload() {
     if (!file) return;
     setSubmitting(true);
-    const formData = new FormData();
-    formData.set("title", name.trim() || file.name);
-    formData.set("contentType", contentTypeForFile(file));
-    formData.set("file", file);
-    if (durationSeconds !== null) formData.set("durationSeconds", String(Math.round(durationSeconds)));
-    const res = await uploadAdCreative(formData);
+    const res = await uploadAd(file, name);
     setSubmitting(false);
     if (!res.ok) {
       toast.error(res.error);
@@ -116,7 +84,7 @@ export function UploadCreativeDialog({
             type="file"
             accept="video/*,image/*,audio/*"
             className="hidden"
-            onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
 
           <div className="space-y-1.5">

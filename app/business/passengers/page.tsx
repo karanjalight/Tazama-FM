@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { HorizontalBars } from "@/components/business/analytics/charts/horizontal-bars";
-import { PassengerDaysChart } from "@/components/business/transport/passenger-days-chart";
+import { DayBars } from "@/components/business/day-bars";
 import { TopGenres } from "@/components/business/transport/top-genres";
 import { SetupNeeded } from "@/components/business/transport/transport-dashboard";
 import { getBusinessViewer } from "@/lib/business/viewer";
@@ -34,7 +34,12 @@ export default async function PassengersPage() {
           People who joined a vehicle from their phone. Each phone counts once per vehicle per day, so this is lower than everyone who rode.
         </p>
       </header>
-      <PassengerDaysChart days={stats.days} total={stats.total} />
+      <DayBars
+        title="Passengers connected"
+        noun="passengers"
+        days={stats.days.map((d) => ({ date: d.date, value: d.passengers }))}
+        total={stats.total}
+      />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <TopGenres genres={stats.genres} days={DAYS} />
         <section className="rounded-2xl border border-border bg-card p-5">

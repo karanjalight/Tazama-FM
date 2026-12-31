@@ -19,6 +19,7 @@ export const metadata: Metadata = { title: "Content Library — Business Dashboa
 export default async function ContentLibraryPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/dashboard");
 
   const items = await listContentItems(viewer.businessId, { purpose: "content" });
 

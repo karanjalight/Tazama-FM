@@ -30,9 +30,6 @@ export async function insertContentItem(
     return { ok: false, error: "Could not upload the file — check its size and format." };
   }
 
-  const admin = createAdminClient();
-  if (!admin) return { ok: false, error: "Not configured (missing service-role key)." };
-
   // Prefer the filename's real extension; fall back to the MIME subtype when
   // there isn't one. `"noext".split(".").pop()` would otherwise return the
   // whole filename (truthy), so the dot must be checked for explicitly
@@ -41,6 +38,16 @@ export async function insertContentItem(
   const mimeExt = input.file.type.split("/").pop();
   const format = (nameExt || mimeExt || "").toUpperCase() || null;
 
+  return insertStoredItem({ ...input, path: uploaded.path, size: input.file.size, format });
+}
+
+/** The `content_items` row for a file that is already in storage. */
+export async function insertStoredItem(
+  input: Omit<InsertContentItemInput, "file"> & { path: string; size: number; format: string | null },
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, error: "Not configured (missing service-role key)." };
+
   const { data, error } = await admin
     .from("content_items")
     .insert({
@@ -48,9 +55,9 @@ export async function insertContentItem(
       title: input.title,
       content_type: input.contentType,
       purpose: input.purpose,
-      format,
-      storage_path: uploaded.path,
-      size_bytes: input.file.size,
+      format: input.format,
+      storage_path: input.path,
+      size_bytes: input.size,
       duration_seconds: input.durationSeconds,
       status: "pending",
       uploaded_by: input.uploadedBy,
@@ -58,10 +65,10 @@ export async function insertContentItem(
     .select("id")
     .single();
   if (error || !data) {
-    console.error("insertContentItem: insert failed", error);
+    console.error("insertStoredItem: insert failed", error);
     // Best-effort cleanup: don't leave an orphaned Storage object behind
     // when the row insert fails.
-    await deleteContentFile(uploaded.path);
+    await deleteContentFile(input.path);
     return { ok: false, error: "Could not save the content item." };
   }
 

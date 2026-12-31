@@ -7,9 +7,11 @@ import { z } from "zod";
 import { canActOnBranch, getBusinessViewer } from "@/lib/business/viewer";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { getContentItem, type ContentItem } from "@/lib/business/content-queries";
-import { insertContentItem } from "@/lib/business/content-upload";
+import { checkUploadedFile, createUploadSlot } from "@/lib/business/content-storage";
+import { insertStoredItem } from "@/lib/business/content-upload";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionResult } from "@/lib/business/types";
+import { isNetworkCampaign } from "@/lib/network/queries";
 import { AD_SCHEMA_HINT, isMissingSchemaError } from "@/lib/business/ad-screens";
 import { AD_WINDOW_RANGES, getAdAnalytics, getLiveAdStatus, type AdAnalytics, type AdWindowRange, type LiveAdStatus } from "@/lib/business/ad-analytics";
 import {
@@ -34,12 +36,13 @@ const ADVERTISEMENTS_OVERVIEW_PATH = "/business/advertisements";
 const INVENTORY_PATH = "/business/advertisements/inventory";
 const PERFORMANCE_PATH = "/business/advertisements/performance";
 
+const NETWORK_CAMPAIGN_ERROR = "This campaign runs on other businesses' screens. Manage it from Campaigns.";
+
 function revalidateAdPages() {
   for (const path of [CAMPAIGNS_PATH, ADVERTISEMENTS_OVERVIEW_PATH, INVENTORY_PATH, PERFORMANCE_PATH]) revalidatePath(path);
 }
 
 const titleSchema = z.string().trim().min(1, "Give this a title.").max(120);
-const contentTypeSchema = z.enum(["video", "image", "audio", "document"]);
 
 // ── Ad creatives — reuses content_items (purpose:"ad_creative"), the same
 // real table Content Library uses. Editing/approving/rejecting/deleting an
@@ -48,52 +51,53 @@ const contentTypeSchema = z.enum(["video", "image", "audio", "document"]);
 // (ownership is checked by business_id, not purpose). Only the initial
 // upload needed a purpose-aware sibling. ──
 
-export type UploadAdCreativeResult = { ok: true; item: ContentItem } | { ok: false; error: string };
-
-/** Returns the full real ContentItem (not just ActionResult) — the Create
- * Campaign wizard's inline-upload path needs it immediately, to add the new
- * creative to its own in-session picker list and select it, without waiting
- * on a page-level refetch that a modal shouldn't have to coordinate with. */
-export async function uploadAdCreative(formData: FormData): Promise<UploadAdCreativeResult> {
+/** Step 1 of an upload: where the browser should send the file. */
+export async function startAdUpload(input: {
+  type: string;
+  size: number;
+}): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
   const viewer = await getBusinessViewer();
   if (!viewer) return { ok: false, error: "Please sign in." };
+  const parsed = z.object({ type: z.string().max(100), size: z.number().int().min(0) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Choose a file." };
+  return createUploadSlot(viewer.businessId, parsed.data);
+}
 
-  const title = formData.get("title");
-  const contentType = formData.get("contentType");
-  const file = formData.get("file");
-  const durationRaw = formData.get("durationSeconds");
-  if (typeof title !== "string" || typeof contentType !== "string" || !(file instanceof File)) {
-    return { ok: false, error: "Missing title, type, or file." };
-  }
-  const durationSeconds =
-    typeof durationRaw === "string" && Number.isFinite(Number(durationRaw)) && Number(durationRaw) > 0
-      ? Math.round(Number(durationRaw))
-      : null;
+const finishUploadSchema = z.object({
+  path: z.string().max(200),
+  title: titleSchema,
+  durationSeconds: z.number().positive().max(3600).nullable(),
+});
 
-  const parsedTitle = titleSchema.safeParse(title);
-  if (!parsedTitle.success) {
-    return { ok: false, error: parsedTitle.error.issues[0]?.message ?? "Invalid title." };
-  }
-  const parsedType = contentTypeSchema.safeParse(contentType);
-  if (!parsedType.success) {
-    return { ok: false, error: "Invalid content type." };
-  }
+export type FinishAdUploadResult = { ok: true; item: ContentItem } | { ok: false; error: string };
 
+/** Step 2: checks what was stored and adds it to the Ad Library. Returns the
+ * full item so a campaign form can select it without reloading the page. */
+export async function finishAdUpload(input: z.input<typeof finishUploadSchema>): Promise<FinishAdUploadResult> {
+  const viewer = await getBusinessViewer();
+  if (!viewer) return { ok: false, error: "Please sign in." };
+  const parsed = finishUploadSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid upload." };
+
+  const file = await checkUploadedFile(viewer.businessId, parsed.data.path);
+  if (!file) return { ok: false, error: "The upload didn't finish. Try again." };
+  const kind = file.type.split("/")[0];
   const profile = await getCurrentProfile();
-  const result = await insertContentItem({
+  const result = await insertStoredItem({
     businessId: viewer.businessId,
     uploadedBy: profile?.id ?? null,
-    title: parsedTitle.data,
-    contentType: parsedType.data,
+    title: parsed.data.title,
+    contentType: kind === "video" || kind === "image" || kind === "audio" ? kind : "document",
     purpose: "ad_creative",
-    file,
-    durationSeconds,
+    durationSeconds: parsed.data.durationSeconds === null ? null : Math.max(1, Math.round(parsed.data.durationSeconds)),
+    path: parsed.data.path,
+    size: file.size,
+    format: parsed.data.path.split(".").pop()!.toUpperCase(),
   });
   if (!result.ok) return result;
 
   const item = await getContentItem(viewer.businessId, result.id);
   if (!item) return { ok: false, error: "Uploaded, but could not load the new creative." };
-
   revalidatePath(AD_LIBRARY_PATH);
   return { ok: true, item };
 }
@@ -401,6 +405,7 @@ export async function updateCampaign(
     .eq("business_id", viewer.businessId)
     .maybeSingle();
   if (!existing) return { ok: false, error: "Campaign not found." };
+  if (await isNetworkCampaign(admin, campaignId)) return { ok: false, error: NETWORK_CAMPAIGN_ERROR };
 
   if (target) {
     if (!hasTarget(target)) {
@@ -476,6 +481,8 @@ export async function setCampaignStatus(input: {
   const admin = createAdminClient();
   if (!admin) return { ok: false, error: "Not configured." };
 
+  if (await isNetworkCampaign(admin, input.campaignId)) return { ok: false, error: NETWORK_CAMPAIGN_ERROR };
+
   const { error } = await admin
     .from("campaigns")
     .update({ status: campaignStatusToDb(input.status) })
@@ -504,6 +511,8 @@ export async function deleteCampaign(input: { businessId: string; campaignId: st
 
   const admin = createAdminClient();
   if (!admin) return { ok: false, error: "Not configured." };
+
+  if (await isNetworkCampaign(admin, input.campaignId)) return { ok: false, error: NETWORK_CAMPAIGN_ERROR };
 
   const { data, error } = await admin
     .from("campaigns")

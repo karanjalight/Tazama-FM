@@ -6,7 +6,7 @@ import { Field } from "./field";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { industries } from "@/lib/auth/industries";
-import { verticalForIndustry } from "@/lib/business/verticals";
+import { verticalForIndustry, type BusinessVertical } from "@/lib/business/verticals";
 import type { FieldErrors } from "@/lib/auth/validation";
 
 export interface BusinessValues {
@@ -14,6 +14,12 @@ export interface BusinessValues {
   businessPhone: string;
   industry: string;
 }
+
+const NAME_FIELD: Record<BusinessVertical, { label: string; placeholder: string }> = {
+  venue: { label: "Business name", placeholder: "Sunset Lounge" },
+  transport: { label: "Sacco or company name", placeholder: "Umoja Sacco" },
+  advertiser: { label: "Brand or company name", placeholder: "Safi Juice" },
+};
 
 export function BusinessFields({
   values,
@@ -26,13 +32,13 @@ export function BusinessFields({
   errors: FieldErrors;
   disabled?: boolean;
 }) {
-  const transport = verticalForIndustry(values.industry) === "transport";
+  const name = NAME_FIELD[verticalForIndustry(values.industry)];
   return (
     <div className="space-y-4">
       <Field
         id="businessName"
-        label={transport ? "Sacco or company name" : "Business name"}
-        placeholder={transport ? "Umoja Sacco" : "Sunset Lounge"}
+        label={name.label}
+        placeholder={name.placeholder}
         icon={<Building2 />}
         value={values.businessName}
         onValueChange={(v) => onChange("businessName", v)}

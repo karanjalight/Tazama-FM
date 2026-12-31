@@ -40,6 +40,8 @@ import {
   type DashboardScreenStatus,
 } from "@/components/business/dashboard/screen-status-donut";
 import { PromoBanner } from "@/components/business/dashboard/promo-banner";
+import { AdvertiserDashboard } from "@/components/business/network/advertiser-dashboard";
+import { PendingAdsNotice } from "@/components/business/network/pending-ads-notice";
 import { TransportDashboard } from "@/components/business/transport/transport-dashboard";
 import { PREVIEW_STATS } from "@/components/business/dashboard/mock-data";
 
@@ -57,6 +59,7 @@ export default async function BusinessDashboardPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
   if (viewer.vertical === "transport") return <TransportDashboard viewer={viewer} />;
+  if (viewer.vertical === "advertiser") return <AdvertiserDashboard viewer={viewer} />;
 
   // Owners/admins get the getting-started checklist; managers join an already-set-up business.
   const checklistEligible = viewer.role !== "manager" && !viewer.checklistDismissedAt;
@@ -102,6 +105,7 @@ export default async function BusinessDashboardPage() {
         </p>
       </header>
 
+      {viewer.role !== "manager" && <PendingAdsNotice businessId={viewer.businessId} />}
       {showChecklist && <GettingStartedCard items={checklistItems} />}
       {recordChecklistComplete && <ChecklistCompletionRecorder />}
 

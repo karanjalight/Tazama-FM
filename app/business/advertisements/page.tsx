@@ -17,6 +17,7 @@ export const metadata: Metadata = { title: "Advertisements — Business Dashboar
 export default async function AdvertisementsPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/campaigns");
 
   const now = new Date();
   const ctx = await loadAdContext(viewer);

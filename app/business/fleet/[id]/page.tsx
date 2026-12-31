@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { BranchShareCard } from "@/components/business/branch-share-card";
-import { PassengerDaysChart } from "@/components/business/transport/passenger-days-chart";
+import { DayBars } from "@/components/business/day-bars";
 import { TopGenres } from "@/components/business/transport/top-genres";
 import { VehicleScreens, VehicleSettings, VehicleSound } from "@/components/business/transport/vehicle-controls";
 import { listBranchDevicesDetailed } from "@/lib/business/device-queries";
@@ -58,7 +58,12 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-6">
           <VehicleScreens vehicle={vehicle} roomId={branch.roomId} devices={devices} />
-          <PassengerDaysChart days={stats.days} total={stats.total} />
+          <DayBars
+            title="Passengers connected"
+            noun="passengers"
+            days={stats.days.map((d) => ({ date: d.date, value: d.passengers }))}
+            total={stats.total}
+          />
         </div>
         <div className="space-y-6">
           <VehicleSound branchId={branch.id} genres={room?.genres ?? []} volume={volume} />

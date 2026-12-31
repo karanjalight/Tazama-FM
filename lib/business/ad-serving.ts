@@ -30,6 +30,7 @@ import {
   isAdStale,
   resolveBreakTargets,
 } from "@/lib/business/ad-scheduling";
+import { bookedScreenIds, chargeNetworkPlay, fullyBookedRooms } from "@/lib/network/serving";
 import type { ActiveAdSnapshot, AdSourceKind } from "@/lib/business/ad-types";
 
 /** `deviceId` is echoed back so the kiosk can match realtime-delivered
@@ -67,7 +68,7 @@ export async function tickAds(roomId: string, deviceToken: string | null, now: D
     const due = await findDueCampaign(admin, player, source, now);
     if (!due) return idle;
 
-    const targets = await breakTargetsFor(admin, source, roomId, due.id);
+    const targets = await breakTargetsFor(admin, source, roomId, due.id, due.fromNetwork ? player.businessId : null);
     if (!targets) return idle;
 
     const contentType = due.creative.contentType;
@@ -130,7 +131,14 @@ export async function tickAds(roomId: string, deviceToken: string | null, now: D
   return idle;
 }
 
-async function breakTargetsFor(admin: SupabaseClient, source: PlaybackSource, roomId: string, campaignId: string) {
+async function breakTargetsFor(
+  admin: SupabaseClient,
+  source: PlaybackSource,
+  roomId: string,
+  campaignId: string,
+  /** Set for an outside ad: it covers exactly the screens booked at this host. */
+  networkHostId: string | null,
+) {
   const roomIds = await listRoomsFollowingSource(admin, source, roomId);
   const { data: roomRows } = await admin.from("rooms").select("id, branch_id, zone_id").in("id", roomIds);
   const rooms = ((roomRows ?? []) as { id: string; branch_id: string | null; zone_id: string | null }[]).filter(
@@ -145,6 +153,17 @@ async function breakTargetsFor(admin: SupabaseClient, source: PlaybackSource, ro
   const screens = (await listAdScreens(admin, branches.map((b) => ({ id: b.id, roomId: b.room_id })))).filter(
     (s) => s.roomId && followingRoomIds.has(s.roomId),
   );
+  const breakRooms = rooms.map((r) => ({ id: r.id, allowsAds: allowsAds.get(r.branch_id) ?? true }));
+  const breakScreens = screens.map((s) => ({ id: s.id, roomId: s.roomId!, adsEnabled: s.adsEnabled }));
+  if (networkHostId) {
+    const booked = await bookedScreenIds(admin, campaignId, networkHostId);
+    return resolveBreakTargets({
+      rooms: breakRooms,
+      screens: breakScreens,
+      roomCovered: fullyBookedRooms(breakScreens, booked),
+      screenTargeted: booked,
+    });
+  }
   const target = (await targetsForCampaigns(admin, [campaignId])).get(campaignId);
   if (!target) return null;
 
@@ -160,8 +179,8 @@ async function breakTargetsFor(admin: SupabaseClient, source: PlaybackSource, ro
   );
 
   return resolveBreakTargets({
-    rooms: rooms.map((r) => ({ id: r.id, allowsAds: allowsAds.get(r.branch_id) ?? true })),
-    screens: screens.map((s) => ({ id: s.id, roomId: s.roomId!, adsEnabled: s.adsEnabled })),
+    rooms: breakRooms,
+    screens: breakScreens,
     roomCovered,
     screenTargeted: new Set(target.screenIds),
   });
@@ -287,6 +306,19 @@ export async function recordAdImpression(input: {
     if (error && error.code !== "23505") console.error("recordAdImpression: end insert failed", error);
   }
 
+  if (input.completed && player.deviceId && row.campaign_id) {
+    await chargeNetworkPlay(admin, {
+      breakId: row.id,
+      campaignId: row.campaign_id,
+      startedAt: row.started_at,
+      endsAt: row.ends_at,
+      deviceId: player.deviceId,
+      roomId: input.roomId,
+      branchId: player.branchId,
+      hostId: row.business_id,
+      timezone: player.timezone,
+    });
+  }
   await endBreak(admin, row.id);
   return { ok: true };
 }

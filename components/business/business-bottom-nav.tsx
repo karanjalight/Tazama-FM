@@ -15,7 +15,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Building2, BusFront, Library, Plus, Menu, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Building2, BusFront, Clapperboard, Library, Plus, Menu, Target, type LucideIcon } from "lucide-react";
 
 import type { BusinessVertical } from "@/lib/business/verticals";
 import { BusinessSidebarNav } from "./business-sidebar-nav";
@@ -33,6 +33,9 @@ const OVERVIEW: BusinessNavItem = { label: "Overview", href: "/business/dashboar
 const LOCATIONS: BusinessNavItem = { label: "Locations", href: "/business/branches", icon: Building2, exact: true };
 const VEHICLES: BusinessNavItem = { label: "Vehicles", href: "/business/fleet", icon: BusFront };
 const CONTENT: BusinessNavItem = { label: "Content", href: "/business/content-library", icon: Library };
+
+const CAMPAIGNS: BusinessNavItem = { label: "Campaigns", href: "/business/campaigns", icon: Target };
+const ADS: BusinessNavItem = { label: "Ads", href: "/business/advertisements/library", icon: Clapperboard };
 
 function TabLink({ item, active }: { item: BusinessNavItem; active: boolean }) {
   const Icon = item.icon as LucideIcon;
@@ -60,11 +63,18 @@ export function BusinessBottomNav({
   const pathname = usePathname() ?? "";
   const [moreOpen, setMoreOpen] = React.useState(false);
 
-  const transport = vertical === "transport";
-  const places = transport ? VEHICLES : LOCATIONS;
-  const createHref = transport
-    ? "/business/fleet?add=1"
-    : defaultBranchSlug ? `/business/branches/${defaultBranchSlug}/schedules/new` : "/business/branches";
+  const { places, library, create } = {
+    venue: {
+      places: LOCATIONS,
+      library: CONTENT,
+      create: {
+        label: "Create a schedule",
+        href: defaultBranchSlug ? `/business/branches/${defaultBranchSlug}/schedules/new` : "/business/branches",
+      },
+    },
+    transport: { places: VEHICLES, library: CONTENT, create: { label: "Add a vehicle", href: "/business/fleet?add=1" } },
+    advertiser: { places: CAMPAIGNS, library: ADS, create: { label: "New campaign", href: "/business/campaigns/new" } },
+  }[vertical];
 
   return (
     <nav
@@ -76,15 +86,15 @@ export function BusinessBottomNav({
 
       <div className="flex flex-1 justify-center">
         <Link
-          href={createHref}
-          aria-label={transport ? "Add a vehicle" : "Create a schedule"}
+          href={create.href}
+          aria-label={create.label}
           className="inline-flex size-16 -translate-y-4 items-center justify-center rounded-full bg-brand-strong text-white shadow-lift transition-colors hover:bg-[#a82420]"
         >
           <Plus className="size-7" />
         </Link>
       </div>
 
-      <TabLink item={CONTENT} active={isBusinessNavActive(CONTENT, pathname)} />
+      <TabLink item={library} active={isBusinessNavActive(library, pathname)} />
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetTrigger className="flex flex-1 flex-col items-center gap-0.5 py-1" aria-label="More">

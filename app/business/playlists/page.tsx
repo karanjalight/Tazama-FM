@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Playlists — Business Dashboard" };
 export default async function PlaylistsPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/dashboard");
 
   const playlists = await listPlaylists(viewer.businessId);
 

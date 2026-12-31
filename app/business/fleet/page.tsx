@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "Vehicles — Business Dashboard" };
 export default async function FleetPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/dashboard");
   if (viewer.vertical !== "transport") redirect("/business/branches");
   if (!(await isTransportSchemaReady())) return <SetupNeeded />;
 

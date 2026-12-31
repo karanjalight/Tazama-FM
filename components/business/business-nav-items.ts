@@ -11,6 +11,7 @@ import {
   Library,
   ListMusic,
   CalendarClock,
+  Handshake,
   Megaphone,
   BarChart3,
   UsersRound,
@@ -78,6 +79,7 @@ export const BUSINESS_NAV_SECTIONS: BusinessNavSection[] = [
     items: [
       { label: "Advertisements", href: "/business/advertisements", icon: Megaphone, tourId: "advertisements" },
       { label: "Campaigns", href: "/business/advertisements/campaigns", icon: Target, tourId: "campaigns" },
+      { label: "Outside ads", href: "/business/advertisements/outside-ads", icon: Handshake },
       { label: "Ad Library", href: "/business/advertisements/library", icon: Clapperboard, tourId: "ad-library" },
       { label: "Inventory", href: "/business/advertisements/inventory", icon: Rows3, tourId: "ad-inventory" },
       { label: "Performance", href: "/business/advertisements/performance", icon: TrendingUp, tourId: "ad-performance" },
@@ -111,11 +113,23 @@ export const TRANSPORT_NAV_SECTIONS: BusinessNavSection[] = [
   {
     label: "Ad revenue",
     items: [
+      { label: "Outside ads", href: "/business/advertisements/outside-ads", icon: Handshake },
       { label: "Advertising", href: "/business/advertisements", icon: Megaphone },
       { label: "Campaigns", href: "/business/advertisements/campaigns", icon: Target },
       { label: "Ad Library", href: "/business/advertisements/library", icon: Clapperboard },
       { label: "Inventory", href: "/business/advertisements/inventory", icon: Rows3 },
       { label: "Ad performance", href: "/business/advertisements/performance", icon: TrendingUp },
+    ],
+  },
+];
+
+/** Advertisers have no screens, only campaigns on everyone else's. */
+export const ADVERTISER_NAV_SECTIONS: BusinessNavSection[] = [
+  {
+    label: "Advertise",
+    items: [
+      { label: "Campaigns", href: "/business/campaigns", icon: Target },
+      { label: "Ad Library", href: "/business/advertisements/library", icon: Clapperboard },
     ],
   },
 ];
@@ -146,10 +160,10 @@ export function navSections(vertical: BusinessVertical, showStaff: boolean): Bus
     label: "Settings",
     items: [
       ...(showStaff ? [STAFF_NAV_ITEM] : []),
-      { label: "Sacco Settings", href: "/business/settings/business", icon: Settings },
+      { label: vertical === "transport" ? "Sacco Settings" : "Business Settings", href: "/business/settings/business", icon: Settings },
     ],
   };
-  return [...TRANSPORT_NAV_SECTIONS, settings];
+  return [...(vertical === "transport" ? TRANSPORT_NAV_SECTIONS : ADVERTISER_NAV_SECTIONS), settings];
 }
 
 /** Whether a nav item should be highlighted for the current pathname. */

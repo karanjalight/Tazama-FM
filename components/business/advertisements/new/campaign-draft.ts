@@ -10,7 +10,7 @@ import { DEFAULT_IMAGE_AD_SECONDS } from "@/lib/business/ad-scheduling";
 /**
  * The wizard's editable form state. There is only one way to end up with a
  * creative — `creativeId`, a real `content_items.id` (an inline upload goes
- * through `uploadAdCreative` immediately, see steps/creative-step.tsx).
+ * through `uploadAd` immediately, see steps/creative-step.tsx).
  */
 export interface CampaignDraft {
   name: string;

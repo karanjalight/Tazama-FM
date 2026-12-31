@@ -20,6 +20,7 @@ export default async function BranchDetailPage({
   const { id } = await params;
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/dashboard");
   if (viewer.vertical === "transport") redirect(`/business/fleet/${id}`);
 
   const branch = await getBranchByIdOrSlug(viewer.businessId, id);

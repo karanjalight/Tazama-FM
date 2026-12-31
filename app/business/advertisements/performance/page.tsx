@@ -13,6 +13,7 @@ type Params = { range?: string; location?: string; campaign?: string; advertiser
 export default async function AdPerformancePage({ searchParams }: { searchParams: Promise<Params> }) {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/campaigns");
 
   const params = await searchParams;
   const range: AdRange = (AD_RANGES as readonly string[]).includes(params.range ?? "") ? (params.range as AdRange) : "Last 30 days";

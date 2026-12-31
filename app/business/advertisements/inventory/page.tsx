@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "Ad Inventory — Business Dashboard"
 export default async function AdInventoryPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/campaigns");
 
   const inventory = await getAdInventory(viewer);
   return <InventoryWorkspace businessId={viewer.businessId} inventory={inventory} />;

@@ -205,7 +205,7 @@ export interface CampaignProjection {
   budgetUsedPct: number | null;
 }
 
-function windowMinutes(activeStart: string | null, activeEnd: string | null): { start: number; length: number } {
+export function windowMinutes(activeStart: string | null, activeEnd: string | null): { start: number; length: number } {
   const start = timeToMinutes(normalizeTime(activeStart) ?? DEFAULT_VENUE_START)!;
   const end = timeToMinutes(normalizeTime(activeEnd) ?? DEFAULT_VENUE_END)!;
   if (start === end) return { start, length: 24 * 60 };
@@ -219,6 +219,19 @@ export function inclusiveDays(startDate: string | null, endDate: string | null):
   return Math.round(ms / 86_400_000) + 1;
 }
 
+/** Dates in the range that fall on one of `weekdays` (0 = Monday). */
+export function runningDays(startDate: string | null, endDate: string | null, weekdays: number[]): number | null {
+  const total = inclusiveDays(startDate, endDate);
+  if (total === null) return null;
+  const first = (new Date(`${startDate}T00:00:00Z`).getUTCDay() + 6) % 7;
+  let count = 0;
+  for (const day of new Set(weekdays)) {
+    const offset = (day - first + 7) % 7;
+    if (offset < total) count += Math.floor((total - 1 - offset) / 7) + 1;
+  }
+  return count;
+}
+
 export function projectCampaignDelivery(input: {
   rooms: ProjectionRoom[];
   frequencyMinutes: number | null;
@@ -228,13 +241,15 @@ export function projectCampaignDelivery(input: {
   startDate: string | null;
   endDate: string | null;
   budget: BudgetRule;
+  /** Weekdays it runs on, 0 = Monday. Default: every day. */
+  weekdays?: number[];
 }): CampaignProjection {
   const { length, start } = windowMinutes(input.activeStart, input.activeEnd);
   const freq = input.frequencyMinutes != null && input.frequencyMinutes >= 1 ? input.frequencyMinutes : null;
   let airingsPerDay = freq ? Math.floor(length / freq) : 0;
   if (input.maxPlaysPerDay != null && input.maxPlaysPerDay > 0) airingsPerDay = Math.min(airingsPerDay, input.maxPlaysPerDay);
 
-  const avgWeekday = WEEKDAY_FACTOR.reduce((s, f) => s + f, 0) / WEEKDAY_FACTOR.length;
+  const weekdays = input.weekdays ?? [0, 1, 2, 3, 4, 5, 6];
   let daily: AudienceEstimate = ZERO_ESTIMATE;
   let playsPerDay = 0;
   for (const room of input.rooms) {
@@ -243,21 +258,23 @@ export function projectCampaignDelivery(input: {
     for (let i = 0; i < airingsPerDay; i++) {
       const minuteOfDay = (start + ((i + 0.5) * length) / airingsPerDay) % (24 * 60);
       const hour = Math.floor(minuteOfDay / 60);
-      // Average weekday: scale a Monday estimate by the mean weekday factor.
-      const monday = estimateAiringInRoom({
-        room,
-        hour,
-        weekday: 0,
-        screensShown: room.targetedPlayers,
-        frequencyMinutes: freq,
-        cpm: room.cpm,
-      });
-      const scale = avgWeekday / WEEKDAY_FACTOR[0];
-      daily = addEstimates(daily, { views: monday.views * scale, reach: monday.reach * scale, revenue: monday.revenue * scale });
+      // An average running day: the mean over the weekdays it runs on.
+      for (const weekday of weekdays) {
+        const e = estimateAiringInRoom({
+          room,
+          hour,
+          weekday,
+          screensShown: room.targetedPlayers,
+          frequencyMinutes: freq,
+          cpm: room.cpm,
+        });
+        const n = weekdays.length;
+        daily = addEstimates(daily, { views: e.views / n, reach: e.reach / n, revenue: e.revenue / n });
+      }
     }
   }
 
-  const exactDays = inclusiveDays(input.startDate, input.endDate);
+  const exactDays = runningDays(input.startDate, input.endDate, weekdays);
   const days = exactDays ?? 30;
   const budgetAmount = input.budget.amount != null && input.budget.amount > 0 ? input.budget.amount : null;
   let totalRevenue: number;

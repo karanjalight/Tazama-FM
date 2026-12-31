@@ -10,6 +10,7 @@ import { TourHelpMenu } from "@/components/business/tour/tour-help-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getBusinessViewer, canActOnBranch } from "@/lib/business/viewer";
+import type { BusinessVertical } from "@/lib/business/verticals";
 import { listBranches } from "@/lib/business/queries";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -17,6 +18,8 @@ const ROLE_LABEL: Record<string, string> = {
   admin: "Admin",
   manager: "Manager",
 };
+
+const OWNER_LABEL: Partial<Record<BusinessVertical, string>> = { transport: "Sacco Owner", advertiser: "Advertiser" };
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).slice(0, 2);
@@ -34,12 +37,13 @@ export default async function BusinessLayout({
   const branches = await listBranches(viewer.businessId);
   const defaultBranch = branches.find((b) => canActOnBranch(viewer, b.id)) ?? null;
 
-  const transport = viewer.vertical === "transport";
+  // The tour and the notification bell are about running a venue.
+  const venue = viewer.vertical === "venue";
   const showStaff = viewer.role !== "manager";
-  const roleLabel = transport && viewer.role === "owner" ? "Sacco Owner" : (ROLE_LABEL[viewer.role] ?? viewer.role);
+  const roleLabel = OWNER_LABEL[viewer.role === "owner" ? viewer.vertical : "venue"] ?? ROLE_LABEL[viewer.role] ?? viewer.role;
 
   return (
-    <BusinessTourProvider role={viewer.role} tourMeta={viewer.tourMeta ?? null} enabled={!transport}>
+    <BusinessTourProvider role={viewer.role} tourMeta={viewer.tourMeta ?? null} enabled={venue}>
       <div className="min-h-dvh bg-background text-foreground">
         {/* Desktop sidebar */}
         <aside className="fixed inset-y-0 left-0 hidden w-72 shrink-0 flex-col border-r border-border bg-section-alt/60 p-4 sm:flex">
@@ -105,7 +109,7 @@ export default async function BusinessLayout({
               <Logo />
             </Link>
             <div className="flex items-center gap-3">
-              {!transport && <TourHelpMenu className="size-8" />}
+              {venue && <TourHelpMenu className="size-8" />}
               <span className="max-w-32 truncate text-sm font-medium text-foreground">
                 {viewer.businessName}
               </span>
@@ -124,9 +128,9 @@ export default async function BusinessLayout({
           <div className="sticky top-0 z-10 hidden items-center justify-end gap-3 border-b border-border bg-background/85 px-6 py-3 backdrop-blur-xl sm:flex lg:px-10">
             <div className="flex shrink-0 items-center gap-3">
               <ThemeToggle className="rounded-full border border-border text-muted-foreground hover:bg-muted hover:text-foreground" />
-              {!transport && <TourHelpMenu />}
+              {venue && <TourHelpMenu />}
               {/* Placeholder count until notifications exist; not shown to saccos. */}
-              {!transport && (
+              {venue && (
                 <button
                   type="button"
                   aria-label="Notifications"

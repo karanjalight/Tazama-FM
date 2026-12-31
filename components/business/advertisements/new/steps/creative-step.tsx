@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { FileImage, FileText, Library, Music, RotateCcw, UploadCloud, Video } from "lucide-react";
 
 import type { ContentItem } from "@/lib/business/content-queries";
-import { uploadAdCreative } from "@/app/business/advertisements/actions";
+import { uploadAd } from "@/components/business/advertisements/upload-ad";
 import { formatDuration } from "@/lib/business/content-format";
 import type { CampaignDraft } from "../campaign-draft";
 import { CreativePickerDialog } from "./creative-picker-dialog";
@@ -15,32 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const TYPE_ICON = { video: Video, image: FileImage, audio: Music, document: FileText } as const;
-
-function contentTypeForFile(file: File): "video" | "image" | "audio" {
-  if (file.type.startsWith("video/")) return "video";
-  if (file.type.startsWith("audio/")) return "audio";
-  return "image";
-}
-
-/** Best-effort real-duration probe, same technique as Content Library's own
- * upload dialog — an image has no natural duration and never reaches this. */
-function probeDuration(file: File): Promise<number | null> {
-  if (!/^(video|audio)\//.test(file.type)) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const el = document.createElement(file.type.startsWith("video/") ? "video" : "audio");
-    const url = URL.createObjectURL(file);
-    el.preload = "metadata";
-    el.src = url;
-    el.onloadedmetadata = () => {
-      URL.revokeObjectURL(url);
-      resolve(Number.isFinite(el.duration) ? el.duration : null);
-    };
-    el.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-  });
-}
 
 export function CreativeStep({
   creatives,
@@ -62,14 +36,7 @@ export function CreativeStep({
   async function handleFile(file: File | undefined) {
     if (!file) return;
     setUploading(true);
-    const formData = new FormData();
-    formData.set("title", file.name);
-    formData.set("contentType", contentTypeForFile(file));
-    formData.set("file", file);
-    const durationSeconds = await probeDuration(file);
-    if (durationSeconds !== null) formData.set("durationSeconds", String(Math.round(durationSeconds)));
-
-    const res = await uploadAdCreative(formData);
+    const res = await uploadAd(file, file.name);
     setUploading(false);
     if (!res.ok) {
       toast.error(res.error);

@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Campaigns — Business Dashboard" };
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ campaign?: string }> }) {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/campaigns");
 
   const { campaign: viewingId } = await searchParams;
   const now = new Date();

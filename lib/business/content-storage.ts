@@ -80,6 +80,47 @@ export async function uploadContentFile(
   return { path, publicUrl: data.publicUrl };
 }
 
+/**
+ * A one-time upload link, so the browser sends the file straight to storage.
+ * Files sent through a server action are cut off at 1 MB, which rules out video.
+ */
+export async function createUploadSlot(
+  businessId: string,
+  file: { type: string; size: number },
+): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, error: "Not configured (missing service-role key)." };
+  const problem = fileProblem(file);
+  if (problem) return { ok: false, error: problem };
+  const path = `${businessId}/${crypto.randomUUID()}.${ALLOWED_MIME_EXT[file.type]}`;
+  const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+  if (error || !data) {
+    console.error("createUploadSlot failed", businessId, error);
+    return { ok: false, error: "Could not start the upload. Try again." };
+  }
+  return { ok: true, path, token: data.token };
+}
+
+/** What actually landed in storage, re-checked: the browser chose the bytes.
+ * Null (and the file removed) when it isn't something we accept. */
+export async function checkUploadedFile(businessId: string, path: string): Promise<{ size: number; type: string } | null> {
+  const admin = createAdminClient();
+  if (!admin || !path.startsWith(`${businessId}/`) || path.includes("..")) return null;
+  const { data } = await admin.storage.from(BUCKET).info(path);
+  if (!data) return null;
+  const file = { size: data.size ?? 0, type: data.contentType ?? "" };
+  if (!fileProblem(file) && path.endsWith(`.${ALLOWED_MIME_EXT[file.type]}`)) return file;
+  await deleteContentFile(path);
+  return null;
+}
+
+function fileProblem(file: { type: string; size: number }): string | null {
+  if (!ALLOWED_MIME_EXT[file.type]) return "That file type isn't supported. Use MP4, WebM, JPG, PNG, WebP, GIF or MP3.";
+  const max = file.type.startsWith("video/") ? MAX_VIDEO_BYTES : MAX_OTHER_BYTES;
+  if (file.size > max) return `That file is too big. The limit is ${max / 1024 / 1024} MB.`;
+  return file.size > 0 ? null : "That file is empty.";
+}
+
 /** Best-effort delete of a Content Library Storage object — never throws,
  * logs and swallows on failure so a bad delete never blocks the caller's own
  * (already-succeeded) database cleanup. */

@@ -16,6 +16,7 @@ export const metadata: Metadata = { title: "Reports — Business Dashboard" };
 export default async function ReportsPage() {
   const viewer = await getBusinessViewer();
   if (!viewer) redirect("/login");
+  if (viewer.vertical === "advertiser") redirect("/business/dashboard");
   if (viewer.vertical === "transport") redirect("/business/passengers");
 
   return <ReportWorkspace />;

@@ -6,6 +6,7 @@ import type { Catalog } from "./catalog";
 import type { Listener } from "./listener";
 import { DISCOVER, FOR_YOU, hotness, pick, popularity, rank, type Weights } from "./rank";
 import { CHART_REGIONS, ownChannel, type RefreshFor } from "./refresh";
+import { isKnownArtist } from "./tags";
 import type { Song } from "./types";
 
 const DAY = 86_400_000;
@@ -61,7 +62,7 @@ export function buildCharts(catalog: Catalog, region: string, now = Date.now()):
 
   const heat = catalog.songs
     .filter((s) => s.kind === "song")
-    .map((song) => ({ song, score: hotness(song, region, now) + song.heat * 0.4 + popularity(song) * 0.15 }))
+    .map((song) => ({ song, score: hotness(song, region, now) + song.heat * 0.4 + popularity(song) * 0.15 + (isKnownArtist(song.artistKey) ? 0.1 : 0) }))
     .sort((a, b) => b.score - a.score);
   const hot = pick(heat, 20, 2, 0.02);
   if (hot.length) out.push({ id: "tazama", label: out.length ? "On Tazama" : "Right now", entries: hot.map((s) => ({ track: s.track, move: null })) });

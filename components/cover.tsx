@@ -33,7 +33,8 @@ export function Cover({
           fill
           sizes={sizes}
           priority={priority}
-          className="object-cover"
+          // YouTube's 4:3 stills carry black bars above and below the picture.
+          className={cn("object-cover", /ytimg\.com\/.*\/(hq|sd)?default\.jpg/.test(src) && "scale-[1.36]")}
         />
       ) : (
         <GeneratedCover title={title} />

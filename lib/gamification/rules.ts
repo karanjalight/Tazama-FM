@@ -9,6 +9,9 @@ export const POINT_VALUES = {
   track_shared: 2,
   shared_track_played: 5,
   streak_day_7: 10,
+  posted: 3,
+  like_received: 1,
+  follower_gained: 2,
 } as const;
 
 export type PointEventType = keyof typeof POINT_VALUES;

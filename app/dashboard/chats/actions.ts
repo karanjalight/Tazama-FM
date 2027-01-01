@@ -1,34 +1,27 @@
 "use server";
 
+import { createRoom } from "@/app/rooms/actions";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import {
-  getOrCreateDmConversation,
-  createGroupConversation,
-  sendMessage,
-  getMessageById,
-  isParticipant,
-  markRead,
-  getSenderName,
-  countUnreadConversations,
-  getConversationSummary,
+  countUnreadConversations, createGroup, describeMessage, getMessageById, isParticipant, leaveGroup,
+  markRead, openDm, react, sendMessage, threadSongs, unsend,
 } from "@/lib/chats/store";
-import { searchUsersByName, type UserSummary } from "@/lib/social/discovery";
-import { onTrackShared, onSharedTrackPlayed } from "@/lib/gamification/store";
+import type { ChatMessage, SendMessageInput } from "@/lib/chats/types";
+import { onSharedTrackPlayed, onTrackShared } from "@/lib/gamification/store";
+import { getMe } from "@/lib/social/people";
+import { countActivity } from "@/lib/social/posts";
+import { readSong } from "@/lib/social/song";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  uploadVoiceNote,
-  getVoiceNoteSignedUrl,
-  markVoiceNotePlayed,
-  listPendingVoiceNotes,
-  type PendingVoiceNote,
+  getVoiceNoteSignedUrl, listPendingVoiceNotes, markVoiceNotePlayed, uploadVoiceNote, type PendingVoiceNote,
 } from "@/lib/voice/store";
-import type { ChatMessage, ConversationSummary, SendMessageInput } from "@/lib/chats/types";
 
 export async function startDmAction(
   otherUserId: string,
 ): Promise<{ ok: boolean; conversationId?: string }> {
   const profile = await getCurrentProfile();
   if (!profile) return { ok: false };
-  const id = await getOrCreateDmConversation(profile.id, otherUserId);
+  const id = await openDm(profile.id, otherUserId);
   return id ? { ok: true, conversationId: id } : { ok: false };
 }
 
@@ -38,7 +31,7 @@ export async function startGroupAction(
 ): Promise<{ ok: boolean; conversationId?: string }> {
   const profile = await getCurrentProfile();
   if (!profile) return { ok: false };
-  const id = await createGroupConversation(profile.id, participantIds, name);
+  const id = await createGroup(profile.id, participantIds, name);
   return id ? { ok: true, conversationId: id } : { ok: false };
 }
 
@@ -48,7 +41,9 @@ export async function sendMessageAction(
 ): Promise<{ ok: boolean; message?: ChatMessage }> {
   const profile = await getCurrentProfile();
   if (!profile) return { ok: false };
-  const message = await sendMessage(conversationId, profile.id, input);
+  // Rooms, posts and voice notes come from their own actions, which check them first.
+  if (input?.kind !== "text" && input?.kind !== "track") return { ok: false };
+  const message = await sendMessage(conversationId, profile.id, { kind: input.kind, body: input.body, track: input.track, replyTo: input.replyTo });
   if (!message) return { ok: false };
   if (message.kind === "track") {
     await onTrackShared(profile.id, message.id);
@@ -77,12 +72,6 @@ export async function trackSharePlayedAction(messageId: string): Promise<void> {
   if (profile.id !== message.senderId) {
     await onSharedTrackPlayed(message.senderId, messageId);
   }
-}
-
-export async function searchUsersAction(query: string): Promise<UserSummary[]> {
-  const profile = await getCurrentProfile();
-  if (!profile) return [];
-  return searchUsersByName(query, profile.id);
 }
 
 /**
@@ -150,45 +139,59 @@ export async function listPendingVoiceNotesAction(): Promise<PendingVoiceNote[]>
   return listPendingVoiceNotes(profile.id);
 }
 
-export interface MessageNotificationPreview {
-  senderName: string;
-  preview: string;
-  conversationId: string;
+/** Sender name and a short preview for a toast or phone notification. */
+export async function getMessageNotificationAction(messageId: string): Promise<{ senderName: string; preview: string; conversationId: string } | null> {
+  const profile = await getCurrentProfile();
+  return profile ? describeMessage(messageId, profile.id) : null;
 }
 
-/** Sender name + a short preview line for a toast/OS notification. Re-checks
- * participation itself — never trust a client-supplied messageId blindly. */
-export async function getMessageNotificationAction(
-  messageId: string,
-): Promise<MessageNotificationPreview | null> {
+/** The numbers on the nav badges. */
+export async function getCountsAction(): Promise<{ chats: number; activity: number }> {
   const profile = await getCurrentProfile();
-  if (!profile) return null;
-
-  const message = await getMessageById(messageId);
-  if (!message || message.senderId === profile.id) return null;
-  if (!(await isParticipant(message.conversationId, profile.id))) return null;
-
-  const senderName = await getSenderName(message.senderId);
-  const preview =
-    message.kind === "track"
-      ? `🎵 Shared a track: ${message.track?.title ?? "a song"}`
-      : message.kind === "voice"
-        ? "🎙️ Sent a voice note"
-        : (message.body ?? "").slice(0, 140);
-
-  return { senderName, preview, conversationId: message.conversationId };
+  if (!profile) return { chats: 0, activity: 0 };
+  const [chats, activity] = await Promise.all([countUnreadConversations(profile.id), countActivity(profile.id)]);
+  return { chats, activity };
 }
 
-export async function getUnreadChatsCountAction(): Promise<number> {
+export async function reactAction(messageId: string, emoji: string | null): Promise<{ ok: boolean }> {
   const profile = await getCurrentProfile();
-  if (!profile) return 0;
-  return countUnreadConversations(profile.id);
+  return { ok: !!profile && (await react(messageId, profile.id, emoji)) };
 }
 
-export async function getConversationSummaryAction(
-  conversationId: string,
-): Promise<ConversationSummary | null> {
+export async function unsendAction(messageId: string): Promise<{ ok: boolean }> {
   const profile = await getCurrentProfile();
-  if (!profile) return null;
-  return getConversationSummary(conversationId, profile.id);
+  return { ok: !!profile && (await unsend(messageId, profile.id)) };
+}
+
+export async function leaveGroupAction(conversationId: string): Promise<{ ok: boolean }> {
+  const profile = await getCurrentProfile();
+  return { ok: !!profile && (await leaveGroup(conversationId, profile.id)) };
+}
+
+export async function mixtapeAction(conversationId: string) {
+  const profile = await getCurrentProfile();
+  return profile ? threadSongs(conversationId, profile.id) : [];
+}
+
+/** Open a private room for everyone in this chat, starting with a song, and invite them. */
+export async function listenTogetherAction(conversationId: string, song: unknown): Promise<{ ok: boolean; message?: ChatMessage; slug?: string }> {
+  const profile = await getCurrentProfile();
+  const admin = createAdminClient();
+  if (!profile || !admin || !(await isParticipant(conversationId, profile.id))) return { ok: false };
+  const me = await getMe(profile);
+  const first = (me?.name ?? "Tazama").split(" ")[0];
+  const room = await createRoom({ name: `${first}’s listening room`, about: "", access: "private", genres: [] });
+  if (!room.ok) return { ok: false };
+  const [{ data: made }, { data: people }] = await Promise.all([
+    admin.from("rooms").select("id, name").eq("slug", room.slug).single(),
+    admin.from("conversation_participants").select("user_id").eq("conversation_id", conversationId),
+  ]);
+  if (!made) return { ok: false };
+  const track = readSong(song);
+  await Promise.all([
+    admin.from("room_members").upsert((people ?? []).filter((p) => p.user_id !== profile.id).map((p) => ({ room_id: made.id, user_id: p.user_id, role: "listener" })), { onConflict: "room_id,user_id" }),
+    track && admin.from("room_playback").update({ track, is_playing: true, position_ms: 0, updated_at: new Date().toISOString() }).eq("room_id", made.id),
+  ]);
+  const message = await sendMessage(conversationId, profile.id, { kind: "room", meta: { slug: room.slug, name: made.name as string } });
+  return message ? { ok: true, message, slug: room.slug } : { ok: false };
 }

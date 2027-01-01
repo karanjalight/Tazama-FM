@@ -279,6 +279,43 @@
   }
 }
 /* Hero entrance — CSS, so the headline paints before hydration. */
+/* Characters moving to the music. */
+@keyframes tz-groove {
+  0%,
+  100% {
+    transform: rotate(-3.5deg) translateY(0) scaleY(1);
+  }
+  25% {
+    transform: rotate(0deg) translateY(3px) scaleY(0.965);
+  }
+  50% {
+    transform: rotate(3.5deg) translateY(0) scaleY(1);
+  }
+  75% {
+    transform: rotate(0deg) translateY(3px) scaleY(0.965);
+  }
+}
+
+/* The heart that lands on a double tap. */
+@keyframes tz-heart {
+  0% {
+    transform: scale(0.3) rotate(-12deg);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.15) rotate(-6deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1) translateY(-18px) rotate(-6deg);
+    opacity: 0;
+  }
+}
+
 @keyframes tz-rise {
   from {
     opacity: 0;
@@ -309,6 +346,12 @@
   .animate-live-ping {
     animation: tz-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
   }
+  .animate-groove {
+    animation: tz-groove 1.15s ease-in-out infinite;
+  }
+  .animate-heart {
+    animation: tz-heart 900ms ease-out both;
+  }
   .animate-kenburns {
     animation: tz-kenburns 20s ease-in-out infinite alternate;
   }
@@ -318,6 +361,7 @@
     .animate-progress-pulse,
     .animate-float-up,
     .animate-live-ping,
+    .animate-groove,
     .animate-kenburns {
       animation: none !important;
     }

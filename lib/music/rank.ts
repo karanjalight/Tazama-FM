@@ -191,7 +191,7 @@ export function rank(songs: Song[], c: RankContext, w: Weights = FOR_YOU): { son
  * twice running, and each repeat of a genre costs a little more.
  */
 export function pick(ranked: { song: Song; score: number }[], n: number, perArtist = 2, sameGenre = 0.06): Song[] {
-  const pool = ranked.slice(0, Math.max(120, n * 5));
+  let pool = ranked.slice(0, Math.max(120, n * 5));
   const out: Song[] = [];
   const artists = new Map<string, number>();
   const genres = new Map<string, number>();
@@ -214,7 +214,12 @@ export function pick(ranked: { song: Song; score: number }[], n: number, perArti
         best = i;
       }
     }
-    if (best < 0) break;
+    if (best < 0) {
+      // A shortlist full of the same few artists runs dry early: look further down.
+      if (pool === ranked) break;
+      pool = ranked;
+      continue;
+    }
     taken.add(best);
     const s = pool[best].song;
     out.push(s);

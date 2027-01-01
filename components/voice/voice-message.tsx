@@ -116,7 +116,7 @@ export function VoiceMessage({
     <div
       className={cn(
         "flex items-center gap-2.5 rounded-2xl border border-border p-2.5",
-        isOwn ? "bg-foreground text-background" : "bg-muted text-foreground",
+        isOwn ? "border-transparent bg-brand-strong text-white" : "bg-muted text-foreground",
       )}
     >
       <button
@@ -126,7 +126,7 @@ export function VoiceMessage({
         aria-label={status === "playing" ? "Pause voice note" : "Play voice note"}
         className={cn(
           "grid size-8 shrink-0 place-items-center rounded-full",
-          isOwn ? "bg-background/20" : "bg-background",
+          isOwn ? "bg-white/20" : "bg-background",
         )}
       >
         {status === "loading" ? (
@@ -147,10 +147,10 @@ export function VoiceMessage({
               "w-[3px] shrink-0 rounded-full",
               i / BAR_COUNT < progressRatio
                 ? isOwn
-                  ? "bg-background"
+                  ? "bg-white"
                   : "bg-foreground"
                 : isOwn
-                  ? "bg-background/35"
+                  ? "bg-white/40"
                   : "bg-foreground/25",
             )}
           />
@@ -160,7 +160,7 @@ export function VoiceMessage({
       <span
         className={cn(
           "shrink-0 font-mono text-xs tabular-nums",
-          isOwn ? "text-background/80" : "text-muted-foreground",
+          isOwn ? "text-white/85" : "text-muted-foreground",
         )}
       >
         {formatDuration(displayMs)}

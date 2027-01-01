@@ -1,412 +1,228 @@
-/**
- * Conversation + message data layer. SERVER ONLY — writes via the
- * service-role client, same pattern as lib/likes/store.ts.
- */
+/** Conversations and messages. SERVER ONLY: every read and write checks membership here. */
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isBlockedEitherWay } from "@/lib/social/blocks";
-import type {
-  ChatMessage,
-  ConversationParticipant,
-  ConversationSummary,
-  SendMessageInput,
-} from "@/lib/chats/types";
+import { getPeople, toFace } from "@/lib/social/people";
+import { getPosts } from "@/lib/social/posts";
+import { isUuid, readSong } from "@/lib/social/song";
+import { removeVoiceNote } from "@/lib/voice/store";
+import type { Face } from "@/lib/social/types";
+import type { ChatMessage, ConversationSummary, MessageKind, SendMessageInput, ThreadPage } from "./types";
 
-function rowToMessage(row: Record<string, unknown>): ChatMessage {
-  const kind = row.kind as "text" | "track" | "voice";
-  return {
-    id: row.id as string,
-    conversationId: row.conversation_id as string,
-    senderId: row.sender_id as string,
-    kind,
-    body: (row.body as string | null) ?? null,
-    track:
-      kind === "track"
-        ? {
-            youtubeId: row.youtube_id as string,
-            title: row.title as string,
-            artist: (row.artist as string | null) ?? null,
-            thumbnailUrl: (row.thumbnail_url as string | null) ?? null,
-          }
-        : null,
-    voice:
-      kind === "voice"
-        ? {
-            path: row.voice_path as string,
-            durationMs: (row.voice_duration_ms as number | null) ?? 0,
-          }
-        : null,
-    createdAt: row.created_at as string,
-  };
+export const REACTIONS = ["❤️", "🔥", "😂", "😮", "😢", "🙌"];
+const PAGE = 40;
+
+interface Row {
+  id: string; conversation_id: string; sender_id: string; kind: MessageKind; body: string | null; youtube_id: string | null; title: string | null; artist: string | null;
+  voice_path: string | null; voice_duration_ms: number | null; reply_to: string | null; meta: Record<string, unknown> | null; deleted_at: string | null; created_at: string;
 }
 
-const MESSAGE_COLUMNS =
-  "id, conversation_id, sender_id, kind, body, youtube_id, title, artist, thumbnail_url, voice_path, voice_duration_ms, created_at";
+/** A message in a few words, for the list, a quote or a notification. */
+function inWords(r: Pick<Row, "kind" | "body" | "title" | "deleted_at">): string {
+  if (r.deleted_at) return "Message unsent";
+  if (r.kind === "track") return `🎵 ${r.title ?? "A song"}`;
+  if (r.kind === "voice") return "🎙️ Voice note";
+  if (r.kind === "room") return "🎧 Let’s listen together";
+  if (r.kind === "post") return r.body || "Shared a post";
+  return r.body ?? "";
+}
 
 export async function isParticipant(conversationId: string, userId: string): Promise<boolean> {
-  const admin = createAdminClient();
-  if (!admin) return false;
-  const { data } = await admin
-    .from("conversation_participants")
-    .select("user_id")
-    .eq("conversation_id", conversationId)
-    .eq("user_id", userId)
-    .maybeSingle();
+  if (!isUuid(conversationId)) return false;
+  const { data } = (await createAdminClient()?.from("conversation_participants").select("user_id").eq("conversation_id", conversationId).eq("user_id", userId).maybeSingle()) ?? {};
   return Boolean(data);
 }
 
-async function isConversationBlocked(
-  conversationId: string,
-  actingUserId: string,
-): Promise<boolean> {
+/** Rows to messages, with quotes, reactions and shared posts, for this reader. */
+async function dress(rows: Row[], reader: string): Promise<ChatMessage[]> {
+  const admin = createAdminClient();
+  if (!admin || !rows.length) return [];
+  const quoted = [...new Set(rows.flatMap((r) => r.reply_to ?? []))];
+  const postIds = [...new Set(rows.flatMap((r) => (r.kind === "post" && !r.deleted_at && isUuid(r.meta?.postId) ? [r.meta.postId] : [])))];
+  const [{ data: reactions }, { data: quotes }, posts] = await Promise.all([
+    admin.from("message_reactions").select("message_id, user_id, emoji").in("message_id", rows.map((r) => r.id)).order("created_at"),
+    quoted.length ? admin.from("messages").select("id, sender_id, kind, body, title, deleted_at").in("id", quoted) : { data: [] },
+    getPosts(reader, postIds),
+  ]);
+  const quote = new Map((quotes ?? []).map((q) => [q.id as string, q as unknown as Row]));
+  const post = new Map(posts.map((p) => [p.id, p]));
+  return rows.map((r) => {
+    const gone = r.deleted_at !== null;
+    const q = r.reply_to ? quote.get(r.reply_to) : undefined;
+    const given = new Map<string, string[]>();
+    for (const x of reactions ?? []) if (x.message_id === r.id) given.set(x.emoji as string, [...(given.get(x.emoji as string) ?? []), x.user_id as string]);
+    return {
+      id: r.id, conversationId: r.conversation_id, senderId: r.sender_id, kind: r.kind, createdAt: r.created_at, deleted: gone,
+      body: gone ? null : r.body,
+      track: !gone && r.kind === "track" ? readSong({ youtubeId: r.youtube_id, title: r.title, artist: r.artist }) : null,
+      voice: !gone && r.kind === "voice" && r.voice_path ? { path: r.voice_path, durationMs: r.voice_duration_ms ?? 0 } : null,
+      room: !gone && r.kind === "room" && typeof r.meta?.slug === "string" ? { slug: r.meta.slug, name: String(r.meta.name ?? "Listening room") } : null,
+      post: !gone && typeof r.meta?.postId === "string" ? (post.get(r.meta.postId) ?? null) : null,
+      story: gone ? null : readSong(r.meta?.story),
+      replyTo: q && !gone ? { id: q.id, senderId: q.sender_id, text: inWords(q).slice(0, 120) } : null,
+      reactions: gone ? [] : [...given].map(([emoji, people]) => ({ emoji, people })),
+    };
+  });
+}
+
+/** True when anyone in the chat and this person have blocked each other. Groups carry on. */
+async function isBlocked(conversationId: string, userId: string): Promise<boolean> {
   const admin = createAdminClient();
   if (!admin) return true;
-  const { data: participants } = await admin
-    .from("conversation_participants")
-    .select("user_id")
-    .eq("conversation_id", conversationId);
-  const others = (participants ?? [])
-    .map((p) => p.user_id as string)
-    .filter((id) => id !== actingUserId);
-  for (const otherId of others) {
-    if (await isBlockedEitherWay(actingUserId, otherId)) return true;
-  }
-  return false;
-}
-
-/** Find or create a 1:1 conversation between two users. Null if blocked either way. */
-export async function getOrCreateDmConversation(
-  userA: string,
-  userB: string,
-): Promise<string | null> {
-  const admin = createAdminClient();
-  if (!admin || !userA || !userB || userA === userB) return null;
-  if (await isBlockedEitherWay(userA, userB)) return null;
-
-  const { data: aRows } = await admin
-    .from("conversation_participants")
-    .select("conversation_id")
-    .eq("user_id", userA);
-  const aConvIds = (aRows ?? []).map((r) => r.conversation_id as string);
-
-  if (aConvIds.length > 0) {
-    const { data: candidates } = await admin
-      .from("conversations")
-      .select("id")
-      .in("id", aConvIds)
-      .eq("kind", "dm");
-    for (const c of candidates ?? []) {
-      const { data: participants } = await admin
-        .from("conversation_participants")
-        .select("user_id")
-        .eq("conversation_id", c.id as string);
-      const ids = new Set((participants ?? []).map((p) => p.user_id as string));
-      if (ids.size === 2 && ids.has(userA) && ids.has(userB)) return c.id as string;
-    }
-  }
-
-  const { data: conv, error } = await admin
-    .from("conversations")
-    .insert({ kind: "dm", created_by: userA })
-    .select("id")
-    .single();
-  if (error || !conv) return null;
-
-  const { error: participantsError } = await admin.from("conversation_participants").insert([
-    { conversation_id: conv.id as string, user_id: userA },
-    { conversation_id: conv.id as string, user_id: userB },
+  const [{ data: chat }, { data: others }, { data: hidden }] = await Promise.all([
+    admin.from("conversations").select("kind").eq("id", conversationId).maybeSingle(),
+    admin.from("conversation_participants").select("user_id").eq("conversation_id", conversationId).neq("user_id", userId),
+    admin.rpc("hidden_from", { p_viewer: userId }),
   ]);
-  if (participantsError) return null;
-  return conv.id as string;
+  return chat?.kind === "dm" && (others ?? []).some((o) => ((hidden ?? []) as string[]).includes(o.user_id as string));
 }
 
-/** Create an ad-hoc group (3+ people — two people should use getOrCreateDmConversation). */
-export async function createGroupConversation(
-  creatorId: string,
-  participantIds: string[],
-  name: string,
-): Promise<string | null> {
+/** The chat between two people, opened if there isn't one. Null if either has blocked the other. */
+export async function openDm(from: string, to: string): Promise<string | null> {
+  if (!isUuid(from) || !isUuid(to)) return null;
+  const { data, error } = (await createAdminClient()?.rpc("open_dm", { p_from: from, p_to: to })) ?? {};
+  if (error) console.error("opening a chat failed", error.message);
+  return (data as string | null) ?? null;
+}
+
+/** A group of three or more. People who have blocked the creator, or are blocked, are left out. */
+export async function createGroup(creator: string, people: string[], name: string): Promise<string | null> {
   const admin = createAdminClient();
   if (!admin) return null;
-  const candidateIds = [...new Set([creatorId, ...participantIds])];
-  const unblocked = await Promise.all(
-    candidateIds.map(async (userId) => {
-      if (userId === creatorId) return userId;
-      return (await isBlockedEitherWay(creatorId, userId)) ? null : userId;
-    }),
-  );
-  const uniqueIds = unblocked.filter((id): id is string => id !== null);
-  if (uniqueIds.length < 3) return null;
-
-  const { data: conv, error } = await admin
-    .from("conversations")
-    .insert({ kind: "group", created_by: creatorId, name: name.trim() || "Group chat" })
-    .select("id")
-    .single();
-  if (error || !conv) return null;
-
-  const { error: participantsError } = await admin
-    .from("conversation_participants")
-    .insert(uniqueIds.map((userId) => ({ conversation_id: conv.id as string, user_id: userId })));
-  if (participantsError) return null;
-  return conv.id as string;
+  const allowed = [...(await getPeople(creator, people.slice(0, 49))).keys()];
+  if (allowed.length < 3) return null;
+  const { data: chat } = await admin.from("conversations").insert({ kind: "group", created_by: creator, name: name.trim().slice(0, 60) || null }).select("id").single();
+  if (!chat) return null;
+  const { error } = await admin.from("conversation_participants").insert(allowed.map((id) => ({ conversation_id: chat.id, user_id: id })));
+  return error ? null : (chat.id as string);
 }
 
-/** Every conversation the user is in, newest activity first. */
-export async function listConversationsForUser(userId: string): Promise<ConversationSummary[]> {
+export async function leaveGroup(conversationId: string, userId: string): Promise<boolean> {
   const admin = createAdminClient();
-  if (!admin) return [];
-
-  const { data: myRows } = await admin
-    .from("conversation_participants")
-    .select("conversation_id, last_read_at")
-    .eq("user_id", userId);
-  const myConvIds = (myRows ?? []).map((r) => r.conversation_id as string);
-  if (myConvIds.length === 0) return [];
-  const lastReadByConv = new Map(
-    (myRows ?? []).map((r) => [r.conversation_id as string, r.last_read_at as string]),
-  );
-
-  const { data: convs } = await admin
-    .from("conversations")
-    .select("id, kind, name")
-    .in("id", myConvIds);
-
-  const { data: allParticipants } = await admin
-    .from("conversation_participants")
-    .select("conversation_id, user_id")
-    .in("conversation_id", myConvIds);
-
-  // Fetch every other participant's profile in one separate query — PostgREST
-  // can't embed `profiles` off conversation_participants here (same reason as
-  // play-history.ts's listGlobalActivity: no direct FK between the two, both
-  // only FK to auth.users).
-  const otherIds = [
-    ...new Set(
-      (allParticipants ?? [])
-        .filter((p) => p.user_id !== userId)
-        .map((p) => p.user_id as string),
-    ),
-  ];
-  const { data: profiles } =
-    otherIds.length > 0
-      ? await admin.from("profiles").select("id, full_name, avatar_key").in("id", otherIds)
-      : { data: [] };
-  const profileById = new Map((profiles ?? []).map((p) => [p.id as string, p]));
-
-  const summaries: ConversationSummary[] = [];
-  for (const c of convs ?? []) {
-    const others: ConversationParticipant[] = (allParticipants ?? [])
-      .filter((p) => p.conversation_id === c.id && p.user_id !== userId)
-      .map((p) => {
-        const profile = profileById.get(p.user_id as string);
-        return {
-          id: p.user_id as string,
-          fullName: (profile?.full_name as string) ?? "",
-          avatarKey: (profile?.avatar_key as string | null) ?? null,
-        };
-      });
-
-    const { data: lastMsgRows } = await admin
-      .from("messages")
-      .select(MESSAGE_COLUMNS)
-      .eq("conversation_id", c.id as string)
-      .order("created_at", { ascending: false })
-      .limit(1);
-    const lastMessage = lastMsgRows?.[0] ? rowToMessage(lastMsgRows[0]) : null;
-
-    const lastReadAt = lastReadByConv.get(c.id as string);
-    const unread = Boolean(
-      lastMessage && lastReadAt && new Date(lastMessage.createdAt) > new Date(lastReadAt),
-    );
-
-    summaries.push({
-      id: c.id as string,
-      kind: c.kind as "dm" | "group",
-      name: (c.name as string | null) ?? null,
-      otherParticipants: others,
-      lastMessage,
-      unread,
-    });
-  }
-
-  summaries.sort((a, b) =>
-    (b.lastMessage?.createdAt ?? "").localeCompare(a.lastMessage?.createdAt ?? ""),
-  );
-  return summaries;
+  if (!admin || !isUuid(conversationId)) return false;
+  const { data } = await admin.from("conversations").select("kind").eq("id", conversationId).maybeSingle();
+  if (data?.kind !== "group") return false;
+  return !(await admin.from("conversation_participants").delete().eq("conversation_id", conversationId).eq("user_id", userId)).error;
 }
 
-/** Full message history for a thread. Empty when the caller isn't a participant. */
-export async function listMessages(conversationId: string, userId: string): Promise<ChatMessage[]> {
+const firstNames = (people: Face[]) => people.map((p) => p.name.split(" ")[0]).slice(0, 3).join(", ") + (people.length > 3 ? ` and ${people.length - 3} more` : "");
+
+/** Every chat someone is in, latest first. Pass `only` for just one. */
+export async function listChats(userId: string, only?: string): Promise<ConversationSummary[]> {
+  if (only && !isUuid(only)) return [];
+  const { data, error } = (await createAdminClient()?.rpc("chat_list", { p_user: userId, p_only: only ?? null })) ?? {};
+  if (error) console.error("reading chats failed", error.message);
+  const list = (data ?? []) as { id: string; kind: "dm" | "group"; name: string | null; people: { id: string }[] | null; last: Row | null; unread: number }[];
+  const faces = await getPeople(userId, list.flatMap((c) => (c.people ?? []).map((p) => p.id)), true);
+  return list.map((c) => {
+    const people = (c.people ?? []).flatMap((p) => { const f = faces.get(p.id); return f ? [toFace(f)] : []; });
+    return {
+      id: c.id, kind: c.kind, people, unread: c.unread,
+      name: c.kind === "group" ? c.name || firstNames(people) || "Group" : (people[0]?.name ?? "Tazama listener"),
+      last: c.last && { text: inWords(c.last), mine: c.last.sender_id === userId, at: c.last.created_at, by: c.last.sender_id },
+    };
+  });
+}
+
+/** How many chats have something new in them. */
+export async function countUnreadConversations(userId: string): Promise<number> {
+  const { data } = (await createAdminClient()?.rpc("chat_list", { p_user: userId })) ?? {};
+  return ((data ?? []) as { unread: number }[]).filter((c) => c.unread > 0).length;
+}
+
+/** A page of a chat, oldest first. Null for anyone who isn't in it. */
+export async function readThread(conversationId: string, userId: string, before?: string | null): Promise<ThreadPage | null> {
   const admin = createAdminClient();
-  if (!admin) return [];
+  if (!admin || !(await isParticipant(conversationId, userId))) return null;
+  let query = admin.from("messages").select("*").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(PAGE + 1);
+  if (before) query = query.lt("created_at", before);
+  const [{ data }, { data: others }] = await Promise.all([query, admin.from("conversation_participants").select("user_id, last_read_at").eq("conversation_id", conversationId).neq("user_id", userId)]);
+  const rows = (data ?? []) as Row[];
+  return {
+    messages: await dress(rows.slice(0, PAGE).reverse(), userId),
+    read: (others ?? []).map((o) => ({ id: o.user_id as string, readAt: o.last_read_at as string })),
+    more: rows.length > PAGE,
+  };
+}
+
+export async function threadBlocked(conversationId: string, userId: string): Promise<boolean> {
+  return isBlocked(conversationId, userId);
+}
+
+/** Every song ever shared in a chat, newest first: the chat's mixtape. */
+export async function threadSongs(conversationId: string, userId: string) {
   if (!(await isParticipant(conversationId, userId))) return [];
-
-  const { data } = await admin
-    .from("messages")
-    .select(MESSAGE_COLUMNS)
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true });
-  return (data ?? []).map(rowToMessage);
+  const { data } = (await createAdminClient()?.from("messages").select("youtube_id, title, artist, sender_id").eq("conversation_id", conversationId).eq("kind", "track").is("deleted_at", null).order("created_at", { ascending: false }).limit(200)) ?? {};
+  const seen = new Set<string>();
+  return (data ?? []).flatMap((r) => {
+    const song = readSong({ youtubeId: r.youtube_id, title: r.title, artist: r.artist });
+    return song && !seen.has(song.youtubeId) && seen.add(song.youtubeId) ? [{ ...song, by: r.sender_id as string }] : [];
+  });
 }
 
-export async function getMessageById(messageId: string): Promise<ChatMessage | null> {
-  const admin = createAdminClient();
-  if (!admin) return null;
-  const { data } = await admin
-    .from("messages")
-    .select(MESSAGE_COLUMNS)
-    .eq("id", messageId)
-    .maybeSingle();
-  return data ? rowToMessage(data) : null;
+export async function getMessageById(messageId: string, reader = ""): Promise<ChatMessage | null> {
+  if (!isUuid(messageId)) return null;
+  const { data } = (await createAdminClient()?.from("messages").select("*").eq("id", messageId).maybeSingle()) ?? {};
+  return data ? ((await dress([data as Row], reader))[0] ?? null) : null;
 }
 
-/** Send a message. Null if the sender isn't a participant, or the thread is blocked. */
-export async function sendMessage(
-  conversationId: string,
-  senderId: string,
-  input: SendMessageInput,
-): Promise<ChatMessage | null> {
+/** Send a message. Null if the sender isn't in the chat, or it's blocked. */
+export async function sendMessage(conversationId: string, senderId: string, input: SendMessageInput): Promise<ChatMessage | null> {
   const admin = createAdminClient();
-  if (!admin) return null;
-  if (!(await isParticipant(conversationId, senderId))) return null;
-  if (await isConversationBlocked(conversationId, senderId)) return null;
-  if (input.kind === "text" && !input.body?.trim()) return null;
-  if (input.kind === "track" && !input.track?.youtubeId) return null;
+  if (!admin || !(await isParticipant(conversationId, senderId)) || (await isBlocked(conversationId, senderId))) return null;
+  const body = input.body?.trim().slice(0, 2000) || null;
+  const track = input.kind === "track" ? readSong(input.track) : null;
+  const meta = input.meta ?? null;
+  if (input.kind === "text" && !body) return null;
+  if (input.kind === "track" && !track) return null;
   if (input.kind === "voice" && !input.voice?.path) return null;
+  if (input.kind === "room" && !meta?.slug) return null;
+  if (input.kind === "post" && !isUuid(meta?.postId)) return null;
+  let replyTo: string | null = null;
+  if (isUuid(input.replyTo)) {
+    // A quote has to come from this same chat.
+    const { data } = await admin.from("messages").select("id").eq("id", input.replyTo).eq("conversation_id", conversationId).maybeSingle();
+    replyTo = (data?.id as string | undefined) ?? null;
+  }
+  const { data, error } = await admin.from("messages").insert({
+    conversation_id: conversationId, sender_id: senderId, kind: input.kind, body, reply_to: replyTo, meta,
+    youtube_id: track?.youtubeId ?? null, title: track?.title ?? null, artist: track?.artist ?? null, thumbnail_url: track?.thumbnailUrl ?? null,
+    voice_path: input.voice?.path ?? null, voice_duration_ms: input.voice?.durationMs ?? null,
+  }).select("*").single();
+  if (error) console.error("sending failed", error.message);
+  return data ? ((await dress([data as Row], senderId))[0] ?? null) : null;
+}
 
-  const { data, error } = await admin
-    .from("messages")
-    .insert({
-      conversation_id: conversationId,
-      sender_id: senderId,
-      kind: input.kind,
-      body: input.kind === "text" ? input.body!.trim() : null,
-      youtube_id: input.track?.youtubeId ?? null,
-      title: input.track?.title ?? null,
-      artist: input.track?.artist ?? null,
-      thumbnail_url: input.track?.thumbnailUrl ?? null,
-      voice_path: input.voice?.path ?? null,
-      voice_duration_ms: input.voice?.durationMs ?? null,
-    })
-    .select(MESSAGE_COLUMNS)
-    .single();
-  if (error || !data) return null;
-  return rowToMessage(data);
+/** One reaction each; the same one again takes it back. */
+export async function react(messageId: string, userId: string, emoji: string | null): Promise<boolean> {
+  const admin = createAdminClient();
+  const message = await getMessageById(messageId);
+  if (!admin || !message || message.deleted || !(await isParticipant(message.conversationId, userId)) || (emoji !== null && !REACTIONS.includes(emoji))) return false;
+  const table = admin.from("message_reactions");
+  const { error } = emoji === null ? await table.delete().eq("message_id", messageId).eq("user_id", userId) : await table.upsert({ message_id: messageId, user_id: userId, emoji });
+  return !error;
+}
+
+export async function unsend(messageId: string, userId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  if (!admin || !isUuid(messageId)) return false;
+  const { data: old } = await admin.from("messages").select("voice_path").eq("id", messageId).eq("sender_id", userId).maybeSingle();
+  const { data, error } = await admin.from("messages").update({ deleted_at: new Date().toISOString(), body: null, youtube_id: null, title: null, artist: null, thumbnail_url: null, voice_path: null, meta: null }).eq("id", messageId).eq("sender_id", userId).is("deleted_at", null).select("id");
+  if (error || !data?.length) return false;
+  if (old?.voice_path) await removeVoiceNote(old.voice_path as string);
+  return true;
 }
 
 export async function markRead(conversationId: string, userId: string): Promise<void> {
-  const admin = createAdminClient();
-  if (!admin) return;
-  await admin
-    .from("conversation_participants")
-    .update({ last_read_at: new Date().toISOString() })
-    .eq("conversation_id", conversationId)
-    .eq("user_id", userId);
+  if (!isUuid(conversationId)) return;
+  await createAdminClient()?.from("conversation_participants").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("user_id", userId);
 }
 
-export async function getSenderName(userId: string): Promise<string> {
+/** Who wrote it and what it says, for a notification. */
+export async function describeMessage(messageId: string, reader: string): Promise<{ senderName: string; preview: string; conversationId: string } | null> {
   const admin = createAdminClient();
-  if (!admin) return "Someone";
-  const { data } = await admin
-    .from("profiles")
-    .select("full_name")
-    .eq("id", userId)
-    .maybeSingle();
-  return (data?.full_name as string | null) || "Someone";
-}
-
-/** How many conversations have activity since the viewer last read them —
- * powers the nav badge, so it must match listConversationsForUser's own
- * per-row `unread` definition exactly. */
-export async function countUnreadConversations(userId: string): Promise<number> {
-  const admin = createAdminClient();
-  if (!admin) return 0;
-
-  const { data: myRows } = await admin
-    .from("conversation_participants")
-    .select("conversation_id, last_read_at")
-    .eq("user_id", userId);
-  const myConvIds = (myRows ?? []).map((r) => r.conversation_id as string);
-  if (myConvIds.length === 0) return 0;
-  const lastReadByConv = new Map(
-    (myRows ?? []).map((r) => [r.conversation_id as string, r.last_read_at as string]),
-  );
-
-  let count = 0;
-  for (const convId of myConvIds) {
-    const { data: lastMsgRows } = await admin
-      .from("messages")
-      .select("created_at")
-      .eq("conversation_id", convId)
-      .order("created_at", { ascending: false })
-      .limit(1);
-    const lastCreatedAt = lastMsgRows?.[0]?.created_at as string | undefined;
-    const lastReadAt = lastReadByConv.get(convId);
-    if (lastCreatedAt && lastReadAt && new Date(lastCreatedAt) > new Date(lastReadAt)) count++;
-  }
-  return count;
-}
-
-/** Single-conversation twin of listConversationsForUser — used to fetch just
- * the one conversation a brand-new incoming message belongs to when a client
- * hasn't loaded it yet (e.g. the first message of a DM someone just started
- * with you), without refetching everything. */
-export async function getConversationSummary(
-  conversationId: string,
-  userId: string,
-): Promise<ConversationSummary | null> {
-  const admin = createAdminClient();
-  if (!admin) return null;
-  if (!(await isParticipant(conversationId, userId))) return null;
-
-  const { data: conv } = await admin
-    .from("conversations")
-    .select("id, kind, name")
-    .eq("id", conversationId)
-    .maybeSingle();
-  if (!conv) return null;
-
-  const { data: participants } = await admin
-    .from("conversation_participants")
-    .select("user_id, last_read_at")
-    .eq("conversation_id", conversationId);
-  const otherIds = (participants ?? [])
-    .map((p) => p.user_id as string)
-    .filter((id) => id !== userId);
-  const { data: profiles } =
-    otherIds.length > 0
-      ? await admin.from("profiles").select("id, full_name, avatar_key").in("id", otherIds)
-      : { data: [] };
-  const profileById = new Map((profiles ?? []).map((p) => [p.id as string, p]));
-  const others: ConversationParticipant[] = otherIds.map((id) => {
-    const profile = profileById.get(id);
-    return {
-      id,
-      fullName: (profile?.full_name as string) ?? "",
-      avatarKey: (profile?.avatar_key as string | null) ?? null,
-    };
-  });
-
-  const { data: lastMsgRows } = await admin
-    .from("messages")
-    .select(MESSAGE_COLUMNS)
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: false })
-    .limit(1);
-  const lastMessage = lastMsgRows?.[0] ? rowToMessage(lastMsgRows[0]) : null;
-
-  const lastReadAt = (participants ?? []).find((p) => p.user_id === userId)
-    ?.last_read_at as string | undefined;
-  const unread = Boolean(
-    lastMessage && lastReadAt && new Date(lastMessage.createdAt) > new Date(lastReadAt),
-  );
-
-  return {
-    id: conv.id as string,
-    kind: conv.kind as "dm" | "group",
-    name: (conv.name as string | null) ?? null,
-    otherParticipants: others,
-    lastMessage,
-    unread,
-  };
+  if (!admin || !isUuid(messageId)) return null;
+  const { data } = await admin.from("messages").select("*").eq("id", messageId).maybeSingle();
+  const row = data as Row | null;
+  if (!row || row.sender_id === reader || !(await isParticipant(row.conversation_id, reader))) return null;
+  const sender = (await getPeople(reader, [row.sender_id])).get(row.sender_id);
+  return sender ? { senderName: sender.name, preview: inWords(row).slice(0, 140), conversationId: row.conversation_id } : null;
 }

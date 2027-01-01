@@ -12,7 +12,7 @@ import {
   type BadgeStats,
 } from "@/lib/gamification/rules";
 
-async function awardPoints(
+export async function awardPoints(
   userId: string,
   eventType: PointEventType,
   refId: string,
@@ -51,7 +51,8 @@ async function buildBadgeStats(userId: string): Promise<BadgeStats> {
   const playDays = rows.map((r) => (r.played_at as string).slice(0, 10));
   const streakDays = computeStreakDays(playDays);
   const nightOwlPlays = rows.filter((r) => {
-    const hour = new Date(r.played_at as string).getUTCHours();
+    // Midnight to five on the clock in Nairobi.
+    const hour = new Date(Date.parse(r.played_at as string) + 3 * 3_600_000).getUTCHours();
     return hour < 5;
   }).length;
 
@@ -142,81 +143,6 @@ export async function onTrackShared(userId: string, messageId: string): Promise<
 export async function onSharedTrackPlayed(senderId: string, messageId: string): Promise<void> {
   await awardPoints(senderId, "shared_track_played", messageId);
   await evaluateBadges(senderId);
-}
-
-export interface LeaderboardEntry {
-  userId: string;
-  fullName: string;
-  avatarKey: string | null;
-  totalPoints: number;
-}
-
-/** Ids the viewer has blocked, or that have blocked the viewer (either direction). */
-async function hiddenUserIds(viewerId: string): Promise<Set<string>> {
-  const admin = createAdminClient();
-  const hidden = new Set<string>();
-  if (!admin) return hidden;
-
-  const { data } = await admin
-    .from("blocked_users")
-    .select("blocker_id, blocked_id")
-    .or(`blocker_id.eq.${viewerId},blocked_id.eq.${viewerId}`);
-  for (const b of data ?? []) {
-    const blockerId = b.blocker_id as string;
-    const blockedId = b.blocked_id as string;
-    hidden.add(blockerId === viewerId ? blockedId : blockerId);
-  }
-  return hidden;
-}
-
-export async function getLeaderboard(viewerId: string, limit = 50): Promise<LeaderboardEntry[]> {
-  const admin = createAdminClient();
-  if (!admin) return [];
-
-  const hidden = await hiddenUserIds(viewerId);
-
-  const { data: events } = await admin.from("point_events").select("user_id, points").limit(20_000);
-  const totals = new Map<string, number>();
-  for (const e of events ?? []) {
-    const uid = e.user_id as string;
-    if (hidden.has(uid)) continue;
-    totals.set(uid, (totals.get(uid) ?? 0) + (e.points as number));
-  }
-
-  const top = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
-  if (top.length === 0) return [];
-
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("id, full_name, avatar_key")
-    .in("id", top.map(([id]) => id));
-  const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
-
-  return top
-    .map(([userId, totalPoints]) => {
-      const p = byId.get(userId);
-      if (!p) return null;
-      return {
-        userId,
-        fullName: (p.full_name as string) ?? "",
-        avatarKey: (p.avatar_key as string | null) ?? null,
-        totalPoints,
-      };
-    })
-    .filter((e): e is LeaderboardEntry => e !== null);
-}
-
-/** One user's all-time point total — same ledger the leaderboard sums, just for one person. */
-export async function getUserPoints(userId: string): Promise<number> {
-  const admin = createAdminClient();
-  if (!admin) return 0;
-
-  const { data, error } = await admin.from("point_events").select("points").eq("user_id", userId);
-  if (error) {
-    console.error("getUserPoints failed", userId, error);
-    return 0;
-  }
-  return (data ?? []).reduce((sum, e) => sum + (e.points as number), 0);
 }
 
 export async function listUserBadges(userId: string): Promise<string[]> {

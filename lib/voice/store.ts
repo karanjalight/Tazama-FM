@@ -64,6 +64,11 @@ export async function getVoiceNoteSignedUrl(path: string): Promise<string | null
   return data.signedUrl;
 }
 
+/** Delete a recording, when its message is unsent. */
+export async function removeVoiceNote(path: string): Promise<void> {
+  await createAdminClient()?.storage.from(BUCKET).remove([path]);
+}
+
 export async function markVoiceNotePlayed(messageId: string, userId: string): Promise<void> {
   const admin = createAdminClient();
   if (!admin) return;
@@ -116,6 +121,7 @@ export async function listPendingVoiceNotes(
     .select("id, conversation_id, sender_id, created_at")
     .in("conversation_id", convIds)
     .eq("kind", "voice")
+    .is("deleted_at", null)
     .neq("sender_id", userId)
     .order("created_at", { ascending: false })
     .limit(limit * 3); // over-fetch; played ones get filtered out below

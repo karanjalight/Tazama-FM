@@ -6,7 +6,7 @@ import { Heart, Library, Plus } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
 import { Cover } from "@/components/cover";
-import { useChatsUnreadCount } from "@/components/notifications/notification-provider";
+import { useActivityCount, useChatsUnreadCount } from "@/components/notifications/notification-provider";
 import { genreLabel } from "@/lib/genres";
 import type { PlaylistSummary } from "@/lib/playlists/types";
 import { posterGradient } from "@/lib/poster-colors";
@@ -20,7 +20,7 @@ const ELSEWHERE = new Set(["/dashboard/library", "/dashboard/playlists", "/dashb
 /** Desktop: places to go on top, the listener's own music underneath. */
 export function Sidebar({ likedCount, playlists, genres }: { likedCount: number; playlists: PlaylistSummary[]; genres: string[] }) {
   const pathname = usePathname() ?? "";
-  const unreadChats = useChatsUnreadCount();
+  const badges: Record<string, number> = { "/dashboard/chats": useChatsUnreadCount(), "/dashboard/people": useActivityCount() };
 
   return (
     <aside className="fixed top-2 bottom-22 left-2 z-30 hidden w-70 flex-col gap-2 md:flex">
@@ -32,7 +32,7 @@ export function Sidebar({ likedCount, playlists, genres }: { likedCount: number;
           {dashboardNav.filter((item) => !ELSEWHERE.has(item.href)).map((item) => {
             const Icon = item.icon;
             const active = isNavActive(item, pathname);
-            const badge = item.href === "/dashboard/chats" ? unreadChats : 0;
+            const badge = badges[item.href] ?? 0;
             return (
               <Link
                 key={item.href}
@@ -46,7 +46,7 @@ export function Sidebar({ likedCount, playlists, genres }: { likedCount: number;
                 <Icon className="size-5" strokeWidth={active ? 2.6 : 2} />
                 <span className="flex-1">{item.label}</span>
                 {badge > 0 && (
-                  <span aria-label={`${badge} unread`} className="grid min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11px] leading-5 font-semibold text-white">
+                  <span aria-label={`${badge} new`} className="grid min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11px] leading-5 font-semibold text-white">
                     {badge > 9 ? "9+" : badge}
                   </span>
                 )}

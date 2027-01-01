@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, House, Library, MessageCircle, Search, type LucideIcon } from "lucide-react";
+import { Compass, House, Library, Search, Users, type LucideIcon } from "lucide-react";
 
-import { useChatsUnreadCount } from "@/components/notifications/notification-provider";
+import { useActivityCount, useChatsUnreadCount } from "@/components/notifications/notification-provider";
 import { cn } from "@/lib/utils";
 
 interface Item {
@@ -20,7 +20,7 @@ const BEFORE: Item[] = [
 ];
 const AFTER: Item[] = [
   { label: "Library", href: "/dashboard/library", icon: Library },
-  { label: "Chats", href: "/dashboard/chats", icon: MessageCircle },
+  { label: "People", href: "/dashboard/people", icon: Users },
 ];
 
 function isActive(item: Item, pathname: string): boolean {
@@ -40,7 +40,7 @@ function NavLink({ item, active, badge }: { item: Item; active: boolean; badge?:
         <Icon className={cn("size-5", active ? "text-foreground" : "text-muted-foreground")} />
         {Boolean(badge) && (
           <span
-            aria-label={`${badge} unread`}
+            aria-label={`${badge} new`}
             className="absolute -right-2 -top-1.5 grid min-w-3.5 place-items-center rounded-full bg-brand px-1 text-[9px] font-semibold leading-3.5 text-white"
           >
             {badge! > 9 ? "9+" : badge}
@@ -69,7 +69,8 @@ function NavLink({ item, active, badge }: { item: Item; active: boolean; badge?:
  */
 export function MobileBottomNav() {
   const pathname = usePathname() ?? "";
-  const unreadChats = useChatsUnreadCount();
+  // Chats open from the People page, so its badge covers both.
+  const social = useChatsUnreadCount() + useActivityCount();
 
   if (pathname.startsWith("/dashboard/discover")) return null;
 
@@ -96,8 +97,8 @@ export function MobileBottomNav() {
         <NavLink
           key={item.href}
           item={item}
-          active={isActive(item, pathname)}
-          badge={item.href === "/dashboard/chats" ? unreadChats : undefined}
+          active={isActive(item, pathname) || (item.href === "/dashboard/people" && pathname.startsWith("/dashboard/chats"))}
+          badge={item.href === "/dashboard/people" ? social : undefined}
         />
       ))}
     </nav>

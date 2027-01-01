@@ -92,7 +92,7 @@ export function ProfileMenu({
             <Menu.Separator className="my-1.5 h-px bg-border" />
 
             <Menu.Item
-              render={<Link href="/dashboard/settings?tab=profile" />}
+              render={<Link href={accountType === "individual" ? "/dashboard/people/me" : "/dashboard/settings?tab=profile"} />}
               className="flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-highlighted:bg-muted"
             >
               <UserRound className="size-4 text-muted-foreground" />

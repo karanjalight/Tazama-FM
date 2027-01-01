@@ -11,9 +11,10 @@ import {
   markVoiceNotePlayedAction,
   listPendingVoiceNotesAction,
   getMessageNotificationAction,
-  getUnreadChatsCountAction,
+  getCountsAction,
 } from "@/app/dashboard/chats/actions";
 import { recordBackgroundPlaybackOutcome, canSendNotifications } from "@/lib/voice/capabilities";
+import type { MessageKind } from "@/lib/chats/types";
 import type { PendingVoiceNote } from "@/lib/voice/store";
 
 const DUCK_VOLUME = 15;
@@ -22,15 +23,24 @@ interface IncomingMessageRow {
   id: string;
   conversation_id: string;
   sender_id: string;
-  kind: "text" | "track" | "voice";
+  kind: MessageKind;
 }
 
-const ChatsUnreadContext = React.createContext(0);
+const Counts = React.createContext({ chats: 0, activity: 0 });
+const COUNTS_EVENT = "tz:counts";
+
+/** Ask for fresh badge numbers, after reading something. */
+export const refreshCounts = () => window.dispatchEvent(new Event(COUNTS_EVENT));
+
+/** Follows, likes, votes and comments not looked at yet. */
+export function useActivityCount(): number {
+  return React.useContext(Counts).activity;
+}
 
 /** Live count of conversations with unread activity — powers the Chats nav
  * badge. 0 until NotificationProvider's first fetch resolves. */
 export function useChatsUnreadCount(): number {
-  return React.useContext(ChatsUnreadContext);
+  return React.useContext(Counts).chats;
 }
 
 /**
@@ -67,13 +77,21 @@ export function NotificationProvider({
     playerRef.current = player;
   });
 
-  const [unreadCount, setUnreadCount] = React.useState(0);
+  const [counts, setCounts] = React.useState({ chats: 0, activity: 0 });
   const handledRef = React.useRef<Set<string>>(new Set());
   const activeAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const refreshUnreadCount = React.useCallback(async () => {
-    setUnreadCount(await getUnreadChatsCountAction());
+    const next = await getCountsAction().catch(() => null);
+    if (next) setCounts(next);
   }, []);
+
+  React.useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") void refreshUnreadCount(); };
+    window.addEventListener(COUNTS_EVENT, again);
+    document.addEventListener("visibilitychange", again);
+    return () => { window.removeEventListener(COUNTS_EVENT, again); document.removeEventListener("visibilitychange", again); };
+  }, [refreshUnreadCount]);
 
   // Re-syncs on mount and on every navigation — simpler and more reliably
   // correct than trying to track per-conversation deltas from a stream of
@@ -81,9 +99,9 @@ export function NotificationProvider({
   // landing in the same conversation).
   React.useEffect(() => {
     let cancelled = false;
-    getUnreadChatsCountAction().then((count) => {
-      if (!cancelled) setUnreadCount(count);
-    });
+    getCountsAction().then((next) => {
+      if (!cancelled) setCounts(next);
+    }, () => {});
     return () => {
       cancelled = true;
     };
@@ -212,6 +230,11 @@ export function NotificationProvider({
           void handleIncoming(payload.new as unknown as IncomingMessageRow);
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "social_activity", filter: `user_id=eq.${viewerId}` },
+        refreshCounts,
+      )
       .subscribe();
 
     return () => {
@@ -227,7 +250,7 @@ export function NotificationProvider({
   React.useEffect(() => {
     async function checkPending() {
       if (document.visibilityState !== "visible") return;
-      const pending = await listPendingVoiceNotesAction();
+      const pending = await listPendingVoiceNotesAction().catch(() => []);
       surfacePending(pending);
     }
     void checkPending();
@@ -241,7 +264,7 @@ export function NotificationProvider({
     };
   }, []);
 
-  return <ChatsUnreadContext.Provider value={unreadCount}>{children}</ChatsUnreadContext.Provider>;
+  return <Counts.Provider value={counts}>{children}</Counts.Provider>;
 }
 
 const surfacedToastsRef = new Set<string>();

@@ -2,6 +2,8 @@
 --
 -- A room keeps its own time: room_playback says which song is on and when it started, and
 -- everyone works out the rest from the clock. Nobody has to stay connected for the music to go on.
+-- room_queue.added_by and room_track_likes.user_id are text in some databases and uuid in others,
+-- so they're compared as text and filled with a plain uuid, which suits both.
 -- Only rooms without a business behind them use any of this; branch rooms work as before.
 
 -- 1. Who is here now, what was on before, and votes to skip ------------------------------------------
@@ -120,7 +122,7 @@ begin
       from public.room_playback p where p.room_id = r.id),
     'queue', case when status <> 'in' then '[]'::jsonb else (select coalesce(jsonb_agg(q.item order by q.votes desc, q.created_at), '[]') from (
         select i.created_at, v.votes, jsonb_build_object('id', i.id, 'track', i.track, 'by', i.added_by, 'votes', v.votes, 'mine', v.mine) item
-        from public.room_queue i, lateral (select count(*) votes, coalesce(bool_or(l.user_id = p_user::text), false) mine from public.room_track_likes l where l.queue_id = i.id) v
+        from public.room_queue i, lateral (select count(*) votes, coalesce(bool_or(l.user_id::text = p_user::text), false) mine from public.room_track_likes l where l.queue_id = i.id) v
         where i.room_id = r.id and not i.played) q) end,
     'messages', case when status <> 'in' then '[]'::jsonb else (select coalesce(jsonb_agg(x.item order by x.created_at), '[]') from (
         select c.created_at, jsonb_build_object('id', c.id, 'by', c.user_id, 'kind', c.kind, 'body', c.body, 'track', c.track, 'queueId', c.queue_id,
@@ -169,30 +171,30 @@ begin
     -- Asking for a song that's already lined up is a vote for it.
     select id into same from public.room_queue where room_id = r.id and not played and track ->> 'youtubeId' = p_track ->> 'youtubeId' limit 1;
     if same is not null then
-      insert into public.room_track_likes (queue_id, user_id, room_id) values (same, p_user::text, r.id) on conflict do nothing;
+      insert into public.room_track_likes (queue_id, user_id, room_id) values (same, p_user, r.id) on conflict do nothing;
       return 'already';
     end if;
     if (select count(*) from public.room_queue where room_id = r.id and not played) >= 100
-       or (select count(*) from public.room_queue where room_id = r.id and not played and added_by = p_user::text) >= 10 then return 'many'; end if;
-    insert into public.room_queue (id, room_id, track, added_by) values (p_id, r.id, p_track, p_user::text);
-    insert into public.room_track_likes (queue_id, user_id, room_id) values (p_id, p_user::text, r.id);
+       or (select count(*) from public.room_queue where room_id = r.id and not played and added_by::text = p_user::text) >= 10 then return 'many'; end if;
+    insert into public.room_queue (id, room_id, track, added_by) values (p_id, r.id, p_track, p_user);
+    insert into public.room_track_likes (queue_id, user_id, room_id) values (p_id, p_user, r.id);
     insert into public.room_messages (room_id, user_id, kind, track, queue_id) values (r.id, p_user, 'request', p_track, p_id);
 
   elsif p_do = 'vote' then
     insert into public.room_track_likes (queue_id, user_id, room_id)
-    select id, p_user::text, r.id from public.room_queue where id = p_id and room_id = r.id and not played on conflict do nothing;
+    select id, p_user, r.id from public.room_queue where id = p_id and room_id = r.id and not played on conflict do nothing;
   elsif p_do = 'unvote' then
-    delete from public.room_track_likes where queue_id = p_id and room_id = r.id and user_id = p_user::text;
+    delete from public.room_track_likes where queue_id = p_id and room_id = r.id and user_id::text = p_user::text;
 
   elsif p_do = 'unqueue' then
-    delete from public.room_messages where queue_id in (select id from public.room_queue where id = p_id and room_id = r.id and not played and (host or added_by = p_user::text)) and kind = 'request';
-    delete from public.room_queue where id = p_id and room_id = r.id and not played and (host or added_by = p_user::text);
+    delete from public.room_messages where queue_id in (select id from public.room_queue where id = p_id and room_id = r.id and not played and (host or added_by::text = p_user::text)) and kind = 'request';
+    delete from public.room_queue where id = p_id and room_id = r.id and not played and (host or added_by::text = p_user::text);
   elsif p_do = 'unsay' then
     delete from public.room_messages where id = p_id and room_id = r.id and kind = 'text' and (host or user_id = p_user);
   elsif p_do = 'kick' then
     if not host or p_id = p_user then return 'no'; end if;
     update public.room_members set role = 'removed', last_seen = null where room_id = r.id and user_id = p_id;
-    delete from public.room_queue where room_id = r.id and not played and added_by = p_id::text;
+    delete from public.room_queue where room_id = r.id and not played and added_by::text = p_id::text;
     delete from public.room_messages where room_id = r.id and user_id = p_id;
 
   elsif p_do = 'skip' then

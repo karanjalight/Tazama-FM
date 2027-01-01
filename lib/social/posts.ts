@@ -42,19 +42,24 @@ export async function dailyBattle(viewer: string): Promise<Post | null> {
   const admin = createAdminClient();
   if (!admin) return null;
   const day = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
-  const today = () => admin.from("posts").select("id").eq("day", day).maybeSingle();
-  let { data } = await today();
+  let { data } = await admin.from("posts").select("id").eq("day", day).maybeSingle();
   if (!data) {
     const catalog = await getCatalog();
-    // Kenya's chart and what's hot on Tazama; a fair fight is two of the same sound.
-    const hot = buildCharts(catalog, "KE").slice(0, 2).flatMap((c) => c.entries).map((e) => e.track).filter((t) => t.artist && readSong(t));
-    const order = [...new Map(hot.map((t) => [t.youtubeId, t])).values()].sort((a, b) => noise(day + a.youtubeId) - noise(day + b.youtubeId));
     const sound = (id: string) => catalog.byId.get(id)?.tags[0];
-    const others = order.filter((t) => t.artist !== order[0].artist);
-    const rival = others.find((t) => sound(t.youtubeId) && sound(t.youtubeId) === sound(order[0].youtubeId)) ?? others[0];
-    if (!rival) return null;
-    await admin.from("posts").upsert({ kind: "battle", day, tracks: [order[0], rival].map(readSong) }, { onConflict: "day", ignoreDuplicates: true });
-    ({ data } = await today());
+    // Kenya's chart if there is one, else what's hot here. A fair fight is two artists with the same sound.
+    const pairs = buildCharts(catalog, "KE").slice(0, 2).map(({ entries }) => {
+      const order = entries.map((e) => e.track).filter((t) => t.artist && readSong(t)).sort((x, y) => noise(day + x.youtubeId) - noise(day + y.youtubeId));
+      for (const x of order) {
+        const y = order.find((t) => t.artist !== x.artist && sound(t.youtubeId) && sound(t.youtubeId) === sound(x.youtubeId));
+        if (y) return [x, y];
+      }
+      return null;
+    });
+    const pair = pairs.find((p) => p !== null);
+    if (!pair) return null;
+    await admin.from("posts").upsert({ kind: "battle", day, tracks: pair.map(readSong) }, { onConflict: "day", ignoreDuplicates: true });
+    // Asked differently on purpose: an identical read in one render gets the first answer again.
+    ({ data } = await admin.from("posts").select("id, day").eq("day", day).maybeSingle());
   }
   return data ? ((await getPosts(viewer, [data.id as string]))[0] ?? null) : null;
 }

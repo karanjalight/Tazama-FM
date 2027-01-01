@@ -1,161 +1,117 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
-import { QuickPicks } from "@/components/dashboard/quick-picks";
-import { HomeStats } from "@/components/dashboard/home-stats";
-import { LiveNowRail } from "@/components/dashboard/live-now-rail";
-import { ArtistSpotlightReel } from "@/components/dashboard/artist-spotlight";
-import { FreshTracks } from "@/components/dashboard/fresh-tracks";
 import { BusinessPanel } from "@/components/dashboard/business-panel";
-import { GenreFeed } from "@/components/dashboard/genre-feed";
-import { getCurrentProfile, firstName } from "@/lib/auth/profile";
-import {
-  getAllPlayableTracks,
-  getCachedTracksByGenre,
-  countPlayableTracks,
-  type Track,
-} from "@/lib/tracks";
-import { getSpotlightArtists } from "@/lib/artists";
-import { getLiveRooms, countLiveListeners } from "@/lib/rooms/queries";
-import { listPlaylists } from "@/lib/playlists/store";
+import { LiveNowRail } from "@/components/dashboard/live-now-rail";
+import { QuickPicks } from "@/components/dashboard/quick-picks";
+import { TrackCard } from "@/components/dashboard/track-card";
+import { ArtistCircle, MixCard } from "@/components/listen/cards";
+import { Hero } from "@/components/listen/hero";
+import { RefreshButton } from "@/components/listen/refresh-button";
+import { Shelf } from "@/components/listen/shelf";
+import { Trending } from "@/components/listen/trending";
+import { firstName, getCurrentProfile, type BusinessInfo } from "@/lib/auth/profile";
 import { DEFAULT_GENRES } from "@/lib/genres";
-import type { BusinessInfo } from "@/lib/auth/profile";
+import { buildHome, chartRegion, recordShown } from "@/lib/music/home";
+import { getListener } from "@/lib/music/listener";
+import { greeting, localTime, moodFor, type Mood } from "@/lib/music/moods";
+import { fillThinGenres, refreshMusic } from "@/lib/music/refresh";
+import { listPlaylists } from "@/lib/playlists/store";
+import { getLiveRooms } from "@/lib/rooms/queries";
+import type { Track } from "@/lib/tracks";
 
-export const metadata: Metadata = {
-  title: "Dashboard",
-};
-
-function timeGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
-}
+export const metadata: Metadata = { title: "Home" };
+// Room for the new-music refresh that runs after the page is sent.
+export const maxDuration = 60;
 
 export default async function DashboardPage() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
 
   const isBusiness = profile.accountType === "business";
-  const greetingName = isBusiness
-    ? (profile.business?.businessName ?? profile.fullName)
-    : firstName(profile.fullName);
+  const name = isBusiness ? (profile.business?.businessName ?? profile.fullName) : firstName(profile.fullName);
+  const h = await headers();
+  const { hour, day } = localTime(new Date(), h.get("x-vercel-ip-timezone") ?? "Africa/Nairobi");
+  const mood = moodFor(hour, day);
 
-  // Fall back to a few popular genres for accounts that predate the preferences step.
-  const genres = profile.genrePreferences.length
-    ? profile.genrePreferences
-    : DEFAULT_GENRES;
-
-  // The greeting paints immediately; the catalog-heavy feed streams in behind a
-  // Suspense boundary so a slow Supabase read never blocks first paint (this is
-  // what made the dashboard look like it "hung" on a low-bandwidth TV box).
+  // No <Suspense> around the feed: in this Next version, refreshing a streamed
+  // page in place ("New songs") stays pending for good about half the time.
   return (
-    <div className="relative isolate space-y-7">
-      <div aria-hidden="true" className="absolute -inset-x-4 -top-4 -z-10 h-80 md:-top-18 md:h-96 bg-linear-to-b from-[#f5803e]/35 to-transparent sm:-inset-x-6 lg:-inset-x-8 dark:from-[#8a2f12]/70" />
+    <div className="relative isolate space-y-6">
+      <div
+        aria-hidden="true"
+        className="absolute -inset-x-4 -top-4 -z-10 h-96 opacity-40 sm:-inset-x-6 md:-top-18 lg:-inset-x-8 dark:opacity-60"
+        style={{ background: `linear-gradient(to bottom, ${mood.colors[0]}, transparent)` }}
+      />
       <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-        {timeGreeting()}, {greetingName}
+        {greeting(hour)}, {name}
       </h1>
-
-      <Suspense fallback={<DashboardFeedSkeleton />}>
-        <DashboardFeed
-          userId={profile.id}
-          genres={genres}
-          isBusiness={isBusiness}
-          business={profile.business}
-        />
-      </Suspense>
+      <Feed
+        userId={profile.id}
+        genres={profile.genrePreferences.length ? profile.genrePreferences : DEFAULT_GENRES}
+        region={chartRegion(h.get("x-vercel-ip-country"))}
+        mood={mood}
+        business={isBusiness ? profile.business : undefined}
+      />
     </div>
   );
 }
 
-/** All the catalog-driven sections — fetched + rendered as a streamed unit. */
-async function DashboardFeed({
-  userId,
-  genres,
-  isBusiness,
-  business,
-}: {
-  userId: string;
-  genres: string[];
-  isBusiness: boolean;
-  business?: BusinessInfo;
-}) {
-  // One catalog read feeds both the spotlight and the fresh-tracks grid; live
-  // rooms + the per-genre warm reads run alongside it. The two headline stats
-  // are counted straight from the DB (exact, uncapped) rather than derived from
-  // the capped feed pool / append-only membership rows.
-  const [pool, liveRooms, genreEntries, trackCount, listeners, playlists] =
-    await Promise.all([
-      getAllPlayableTracks(300),
-      getLiveRooms(24),
-      Promise.all(
-        genres.map(async (g) => [g, await getCachedTracksByGenre(g)] as const),
-      ),
-      countPlayableTracks(),
-      countLiveListeners(),
-      listPlaylists(userId),
-    ]);
-
-  const spotlight = await getSpotlightArtists(6, 6, pool);
-  const fresh = pool.slice(0, 48);
-  const initialGenre: Record<string, Track[]> = Object.fromEntries(genreEntries);
-
-  const live = <LiveNowRail rooms={liveRooms} previewCovers={fresh.slice(0, 5).map((t) => t.thumbnailUrl)} />;
+async function Feed({ userId, genres, region, mood, business }: { userId: string; genres: string[]; region: string; mood: Mood; business?: BusinessInfo }) {
+  await Promise.race([fillThinGenres(genres), new Promise((done) => setTimeout(done, 3000))]);
+  const [me, rooms, playlists] = await Promise.all([
+    // A new seed each time is what makes every visit different.
+    getListener(userId, genres, { region, seed: crypto.randomUUID(), mood: mood.genres }),
+    getLiveRooms(12),
+    listPlaylists(userId),
+  ]);
+  const home = buildHome(me);
+  after(async () => {
+    await Promise.all([recordShown(userId, home.shown), refreshMusic(home.refresh)]);
+  });
 
   return (
-    <div className="space-y-11">
+    <div className="space-y-10">
       <div className="space-y-4">
-        <QuickPicks playlists={playlists} genres={genreEntries.map(([value, tracks]) => ({ value, tracks }))} />
-        {liveRooms.length > 0 && <HomeStats roomsLive={liveRooms.length} listeners={listeners} tracks={trackCount} />}
+        {home.lead.length > 0 && <Hero mood={mood} tracks={home.lead} />}
+        <QuickPicks playlists={playlists} mixes={home.mixes} />
       </div>
 
-      {/* Something to join leads; an empty rail waits at the bottom. */}
-      {liveRooms.length > 0 && live}
+      <Trending charts={home.charts} />
 
-      <GenreFeed genres={genres} initial={initialGenre}>
-        {spotlight.length > 0 && <ArtistSpotlightReel items={spotlight} />}
-      </GenreFeed>
+      <Songs title="New to you" subtitle="Songs you haven’t played yet, picked for your taste" tracks={home.discover} action={<RefreshButton label="New songs" />} />
 
-      <FreshTracks initial={fresh} />
-      {liveRooms.length === 0 && live}
+      {home.mixes.length > 0 && (
+        <Shelf title="Your mixes" subtitle="Made for you, and different every time">
+          {home.mixes.map((m) => <MixCard key={m.id} mix={m} />)}
+        </Shelf>
+      )}
 
-      {isBusiness && business && <BusinessPanel businessName={business.businessName} industry={business.industry} />}
+      <Songs title="Fresh releases" subtitle="Out in the last three months" tracks={home.releases} />
+      {home.because.map((r) => <Songs key={r.id} {...r} />)}
+
+      {home.artists.length >= 4 && (
+        <Shelf title="Artists for you">
+          {home.artists.map((a) => <ArtistCircle key={a.name} artist={a} />)}
+        </Shelf>
+      )}
+
+      <Songs title="Throwbacks" subtitle="The ones you still know every word to" tracks={home.throwbacks} />
+      <Songs title="Press play and leave it" subtitle="Long DJ sets in your sounds" tracks={home.sets} />
+
+      {rooms.length > 0 && <LiveNowRail rooms={rooms} />}
+      {business && <BusinessPanel businessName={business.businessName} industry={business.industry} />}
     </div>
   );
 }
 
-/** Lightweight placeholder shown while the feed streams in. */
-function DashboardFeedSkeleton() {
+function Songs({ title, subtitle, tracks, action }: { title: string; subtitle?: string; tracks: Track[]; action?: React.ReactNode }) {
+  if (tracks.length === 0) return null;
   return (
-    <div className="space-y-10" aria-hidden>
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="h-14 animate-pulse rounded-md bg-muted sm:h-16" />
-        ))}
-      </div>
-      <div className="space-y-3">
-        <div className="h-5 w-40 animate-pulse rounded bg-muted" />
-        <div className="flex gap-4 overflow-hidden">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="aspect-square w-44 shrink-0 animate-pulse rounded-2xl bg-muted"
-            />
-          ))}
-        </div>
-      </div>
-      <div className="space-y-3">
-        <div className="h-5 w-40 animate-pulse rounded bg-muted" />
-        <div className="flex gap-4 overflow-hidden">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={i}
-              className="aspect-square w-36 shrink-0 animate-pulse rounded-2xl bg-muted"
-            />
-          ))}
-        </div>
-      </div>
-    </div>
+    <Shelf title={title} subtitle={subtitle} action={action}>
+      {tracks.map((t) => <TrackCard key={t.id} track={t} queue={tracks} />)}
+    </Shelf>
   );
 }

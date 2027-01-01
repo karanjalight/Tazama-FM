@@ -3,8 +3,8 @@
  * field is the YouTube channel). No separate artists/playlists tables — the
  * catalog is the source of truth. SERVER ONLY (service-role read).
  */
-import { createAdminClient } from "@/lib/supabase/admin";
-import { rowToTrack, type Track } from "@/lib/tracks";
+import { getCatalog } from "@/lib/music/catalog";
+import type { Track } from "@/lib/tracks";
 import { genreLabel } from "@/lib/genres";
 import { slugify } from "@/lib/rooms/slug";
 import { hashString } from "@/lib/cover-seed";
@@ -39,17 +39,10 @@ export interface Playlist extends PlaylistMeta {
 
 /* ------------------------------- internals -------------------------------- */
 
+/** Songs only, under the artist's real name rather than the uploader's. */
 async function allTracks(): Promise<Track[]> {
-  const admin = createAdminClient();
-  if (!admin) return [];
-  const { data } = await admin
-    .from("tracks")
-    .select("*")
-    .eq("is_playable", true)
-    .order("created_at", { ascending: false })
-    .limit(1000);
-  // rowToTrack expects the snake_case row shape returned by PostgREST.
-  return ((data ?? []) as Parameters<typeof rowToTrack>[0][]).map(rowToTrack);
+  const { songs } = await getCatalog();
+  return songs.filter((s) => s.kind === "song").map((s) => s.track);
 }
 
 function monthlyListeners(name: string, trackCount: number): number {

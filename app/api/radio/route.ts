@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { getCachedTracksByGenre, type Track } from "@/lib/tracks";
 import { DEFAULT_GENRES } from "@/lib/genres";
+import { chartRegion, radio } from "@/lib/music/home";
+import { getListener } from "@/lib/music/listener";
 
 /**
- * Endless-radio source for the dashboard player.
+ * Endless radio for the player.
  *
- *   POST { exclude?: string[] } → { tracks: Track[] }
+ *   POST { exclude?: string[], current?: string } → { tracks: Track[] }
  *
- * Returns a fresh, shuffled mix drawn from the viewer's saved genres (cached
- * catalog only — no YouTube call), minus anything already queued. The player
- * tops up its queue from here so playback never stops.
+ * `current` is the song playing now: what comes next stays close to it and to
+ * the listener's taste. `exclude` is everything already in the queue.
  */
 export async function POST(request: Request) {
   const profile = await getCurrentProfile();
@@ -19,43 +19,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let exclude: string[] = [];
-  try {
-    const body = (await request.json()) as { exclude?: unknown };
-    if (Array.isArray(body?.exclude)) {
-      exclude = body.exclude.filter((x): x is string => typeof x === "string");
-    }
-  } catch {
-    /* body is optional */
-  }
+  const body = (await request.json().catch(() => null)) as { exclude?: unknown; current?: unknown } | null;
+  const exclude = Array.isArray(body?.exclude) ? body.exclude.filter((x): x is string => typeof x === "string") : [];
+  const current = typeof body?.current === "string" ? body.current : null;
 
-  const genres = profile.genrePreferences.length
-    ? profile.genrePreferences
-    : DEFAULT_GENRES;
-
-  const buckets = await Promise.all(
-    genres.map((g) => getCachedTracksByGenre(g, 12)),
-  );
-
-  // Round-robin across genres so the mix stays varied, then light-shuffle so
-  // each call differs.
-  const excludeSet = new Set(exclude);
-  const seen = new Set<string>();
-  const mixed: Track[] = [];
-  const longest = Math.max(0, ...buckets.map((b) => b.length));
-  for (let i = 0; i < longest; i++) {
-    for (const b of buckets) {
-      const t = b[i];
-      if (t && !excludeSet.has(t.youtubeId) && !seen.has(t.youtubeId)) {
-        seen.add(t.youtubeId);
-        mixed.push(t);
-      }
-    }
-  }
-  for (let i = mixed.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
-  }
-
-  return NextResponse.json({ tracks: mixed.slice(0, 20) });
+  const genres = profile.genrePreferences.length ? profile.genrePreferences : DEFAULT_GENRES;
+  const me = await getListener(profile.id, genres, {
+    region: chartRegion(request.headers.get("x-vercel-ip-country")),
+    seed: crypto.randomUUID(),
+  });
+  return NextResponse.json({ tracks: radio(me, current, exclude) });
 }

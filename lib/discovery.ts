@@ -3,10 +3,12 @@
  *
  * Pulls the whole playable catalog in one query, then groups + shuffles it in
  * memory into a hero pick, trending tracks, genre tiles, artists, mood/genre
- * playlists, and editorial spotlights. Everything is shuffled per call, so the
- * page (rendered dynamically) surfaces something new on every reload.
+ * playlists, and editorial spotlights. Trending is the real chart; the rest is
+ * shuffled per call, so every reload surfaces something new.
  */
-import { getAllPlayableTracks, type Track } from "@/lib/tracks";
+import { getCatalog } from "@/lib/music/catalog";
+import { buildCharts } from "@/lib/music/home";
+import type { Track } from "@/lib/tracks";
 import { GENRES, FEATURED_GENRES } from "@/lib/genres";
 
 export interface DiscoveryArtist {
@@ -127,7 +129,8 @@ const EMPTY: Discovery = {
 };
 
 export async function getDiscovery(): Promise<Discovery> {
-  const all = await getAllPlayableTracks(500);
+  const catalog = await getCatalog();
+  const all = catalog.songs.filter((s) => s.kind === "song");
   if (all.length === 0) {
     // Catalog not seeded yet — show the curated featured grid (not all ~145).
     return {
@@ -141,14 +144,17 @@ export async function getDiscovery(): Promise<Discovery> {
     };
   }
 
-  const pool = shuffle([...all]);
+  const mixed = shuffle([...all]);
+  const pool = mixed.map((s) => s.track);
 
   // group by genre (shuffled order within each bucket)
   const byGenre = new Map<string, Track[]>();
-  for (const t of pool) {
-    const arr = byGenre.get(t.genre);
-    if (arr) arr.push(t);
-    else byGenre.set(t.genre, [t]);
+  for (const { track, tags } of mixed) {
+    for (const g of tags) {
+      const arr = byGenre.get(g);
+      if (arr) arr.push(track);
+      else byGenre.set(g, [track]);
+    }
   }
   const tracksFor = (gs: string[]) =>
     dedupe(shuffle(gs.flatMap((g) => byGenre.get(g) ?? [])));
@@ -228,7 +234,7 @@ export async function getDiscovery(): Promise<Discovery> {
     .filter((n) => n.tracks.length > 0)
     .slice(0, 4);
 
-  const trending = pool.slice(0, 16);
+  const trending = (buildCharts(catalog, "KE")[0]?.entries ?? []).map((e) => e.track);
   const featured = trending[0] ?? null;
 
   return { featured, trending, genres, artists, playlists, news };

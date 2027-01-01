@@ -5,15 +5,16 @@ import { logPlay, type ActivitySource, type PlayInput } from "@/lib/social/play-
 import { blockUser, unblockUser } from "@/lib/social/blocks";
 import { onTrackPlayed } from "@/lib/gamification/store";
 
-/** Fire-and-forget: log the signed-in user's track-start. No-ops when signed out. */
+/** Log the signed-in user's track-start. Returns the play's id; null when signed out. */
 export async function logPlayAction(
   track: PlayInput,
   source: ActivitySource,
-): Promise<void> {
+): Promise<string | null> {
   const profile = await getCurrentProfile();
-  if (!profile) return;
-  await logPlay(profile.id, track, source);
+  if (!profile) return null;
+  const id = await logPlay(profile.id, track, source);
   await onTrackPlayed(profile.id, track.youtubeId);
+  return id;
 }
 
 export async function blockUserAction(blockedId: string): Promise<{ ok: boolean }> {

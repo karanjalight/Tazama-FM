@@ -310,6 +310,50 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  // ── how much of each song is heard ────────────────────────────────────────
+  // Skips and full listens are what the recommendations learn from.
+  const playRef = React.useRef<{ id: Promise<string | null>; savedId: string | null; seconds: number; length: number } | null>(null);
+
+  /** Save what's been heard so far. Later reports replace earlier ones. */
+  const reportPlay = React.useCallback(() => {
+    const p = playRef.current;
+    if (!p) return;
+    const send = (id: string | null) => {
+      if (!id) return;
+      const body = JSON.stringify({ id, listened: Math.round(p.seconds), length: Math.round(p.length) });
+      // A beacon still goes out while the tab is closing.
+      navigator.sendBeacon?.("/api/plays", new Blob([body], { type: "application/json" }));
+    };
+    // Synchronous when it can be: a closing tab doesn't wait for promises.
+    if (p.savedId) send(p.savedId);
+    else void p.id.then(send, () => {});
+  }, []);
+
+  const beginPlay = React.useCallback(
+    (track: PlayerTrack) => {
+      reportPlay();
+      const id = logPlayAction(
+        { youtubeId: track.youtubeId, title: track.title, artist: track.artist, thumbnailUrl: track.thumbnailUrl },
+        "dashboard",
+      );
+      const entry = { id, savedId: null as string | null, seconds: 0, length: 0 };
+      playRef.current = entry;
+      id.then((v) => { entry.savedId = v; }, () => {});
+    },
+    [reportPlay],
+  );
+
+  React.useEffect(() => {
+    // Phones often drop a page in the background without closing it.
+    const away = () => document.visibilityState === "hidden" && reportPlay();
+    window.addEventListener("pagehide", reportPlay);
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      window.removeEventListener("pagehide", reportPlay);
+      document.removeEventListener("visibilitychange", away);
+    };
+  }, [reportPlay]);
+
   // ── play the track at a given play-order position ─────────────────────────
   const playOrderPos = React.useCallback(
     (pos: number) => {
@@ -322,17 +366,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setDurationMs(0);
       setIsBuffering(true);
       commandLoad(track.youtubeId);
-      void logPlayAction(
-        {
-          youtubeId: track.youtubeId,
-          title: track.title,
-          artist: track.artist,
-          thumbnailUrl: track.thumbnailUrl,
-        },
-        "dashboard",
-      );
+      beginPlay(track);
     },
-    [commandLoad],
+    [commandLoad, beginPlay],
   );
 
   /** Advance to a position, or stop (pause in place) when `pos` is null. */
@@ -378,17 +414,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setDurationMs(0);
       setIsBuffering(true);
       commandLoad(track2.youtubeId);
-      void logPlayAction(
-        {
-          youtubeId: track2.youtubeId,
-          title: track2.title,
-          artist: track2.artist,
-          thumbnailUrl: track2.thumbnailUrl,
-        },
-        "dashboard",
-      );
+      beginPlay(track2);
     },
-    [commandLoad],
+    [commandLoad, beginPlay],
   );
 
   const togglePlay = React.useCallback(() => {
@@ -743,6 +771,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             if (!track) return;
 
             reportUnplayable(track.youtubeId); // silent
+            playRef.current = null; // never played, so it isn't a skip
             errorStreakRef.current += 1;
 
             const { order, orderPos, repeat } = latest.current;
@@ -819,7 +848,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     fetch("/api/radio", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ exclude }),
+      body: JSON.stringify({ exclude, current: currentTrack.youtubeId }),
     })
       .then((res) => res.json())
       .then((data: { tracks?: PlayerTrack[] }) => {
@@ -838,6 +867,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // ── poll playback position while playing ──────────────────────────────────
   React.useEffect(() => {
     if (!isPlaying) return;
+    let lastTick = performance.now();
     const id = window.setInterval(() => {
       // onStateChange sets `isPlaying` true for preview loads too, so this
       // effect keeps running while previewing. Skip the writes in that case —
@@ -851,6 +881,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setPositionMs(p.getCurrentTime() * 1000);
       const d = p.getDuration();
       if (d > 0) setDurationMs(d * 1000);
+      const heard = playRef.current;
+      if (heard) {
+        const now = performance.now();
+        // Real time, since a background tab runs this only now and then.
+        heard.seconds += (now - lastTick) / 1000;
+        lastTick = now;
+        if (d > 0) heard.length = d;
+      }
     }, 250);
     return () => window.clearInterval(id);
   }, [isPlaying]);

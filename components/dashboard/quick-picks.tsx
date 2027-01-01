@@ -3,16 +3,15 @@ import { Heart } from "lucide-react";
 
 import { PlayButton } from "@/components/artists/play-button";
 import { Cover } from "@/components/cover";
-import { genreLabel } from "@/lib/genres";
+import type { Mix } from "@/lib/music/home";
 import type { PlaylistSummary } from "@/lib/playlists/types";
-import { posterGradient } from "@/lib/poster-colors";
 import type { Track } from "@/lib/tracks";
 
-const MAX = 8;
+const MAX = 4;
 
-/** The wide shortcuts under the greeting: liked songs, saved playlists, then genres to play. */
-export function QuickPicks({ playlists, genres }: { playlists: PlaylistSummary[]; genres: { value: string; tracks: Track[] }[] }) {
-  const saved = playlists.slice(0, 3);
+/** The wide shortcuts under the greeting: liked songs, saved playlists, then mixes. */
+export function QuickPicks({ playlists, mixes }: { playlists: PlaylistSummary[]; mixes: Mix[] }) {
+  const saved = playlists.slice(0, 2);
   return (
     <ul className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
       <Pick
@@ -23,19 +22,13 @@ export function QuickPicks({ playlists, genres }: { playlists: PlaylistSummary[]
       {saved.map((p) => (
         <Pick key={p.id} href={`/dashboard/playlists/${p.id}`} title={p.name} art={<Cover title={p.name} src={p.cover ?? undefined} sizes="64px" className="size-full rounded-none" />} />
       ))}
-      {genres.slice(0, MAX - 1 - saved.length).map((g) => (
+      {mixes.slice(0, MAX - 1 - saved.length).map((m) => (
         <Pick
-          key={g.value}
-          href={`/dashboard/browse/${g.value}`}
-          title={genreLabel(g.value)}
-          tracks={g.tracks}
-          art={
-            g.tracks[0]?.thumbnailUrl ? (
-              <Cover title={genreLabel(g.value)} src={g.tracks[0].thumbnailUrl} sizes="64px" className="size-full rounded-none" />
-            ) : (
-              <span className="block size-full" style={{ background: posterGradient(g.value) }} />
-            )
-          }
+          key={m.id}
+          href={`/dashboard/browse/${m.id}`}
+          title={m.title}
+          tracks={m.tracks}
+          art={<Cover title={m.title} src={m.tracks[0]?.thumbnailUrl ?? undefined} sizes="64px" className="size-full rounded-none" />}
         />
       ))}
     </ul>

@@ -37,7 +37,7 @@ export default async function BrowsePage() {
       {d.trending.length > 0 && (
         <TrackCarousel
           title="Trending now"
-          subtitle="Hot across Tazama right now"
+          subtitle="The biggest songs right now"
           tracks={d.trending}
         />
       )}

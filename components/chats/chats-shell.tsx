@@ -40,7 +40,7 @@ export function ChatsShell({ chats: first, viewerId, children }: { chats: Conver
   React.useEffect(() => {
     const supabase = createClient();
     const look = () => { if (document.visibilityState === "visible") void refresh(); };
-    const live = supabase.channel(`chats-list:${viewerId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, look).subscribe();
+    const live = supabase.channel(`chats-list:${viewerId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, look).subscribe((s) => { if (s === "SUBSCRIBED") look(); });
     const timer = setInterval(look, 30_000);
     document.addEventListener("visibilitychange", look);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); void supabase.removeChannel(live); };

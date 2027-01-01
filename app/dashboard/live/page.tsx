@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Radio } from "lucide-react";
+import { Headphones } from "lucide-react";
 
 import { CreateRoomButton } from "@/components/dashboard/create-room-button";
-import { RoomSummaryCard } from "@/components/rooms/room-summary-card";
-import { getRoomViewer } from "@/lib/rooms/viewer";
-import { getLivePublicRooms, getMyRooms } from "@/lib/rooms/queries";
+import { LiveRoomCard } from "@/components/rooms/live-room-card";
+import { facesIn } from "@/lib/live/store";
 import { getOrigin } from "@/lib/origin";
+import { getLivePublicRooms, getMyRooms } from "@/lib/rooms/queries";
+import type { RoomSummary } from "@/lib/rooms/types";
+import { getRoomViewer } from "@/lib/rooms/viewer";
 
-export const metadata: Metadata = {
-  title: "Live",
-};
+export const metadata: Metadata = { title: "Live" };
 
 // Live rooms come and go — always show the current state.
 export const dynamic = "force-dynamic";
@@ -19,83 +19,43 @@ export default async function LivePage() {
   const viewer = await getRoomViewer();
   if (!viewer) redirect("/login");
 
-  const [origin, live, mine] = await Promise.all([
-    getOrigin(),
-    getLivePublicRooms(viewer.id),
-    getMyRooms(viewer.id),
-  ]);
-  const myLive = mine.filter((r) => r.isLive);
+  const [origin, others, allMine] = await Promise.all([getOrigin(), getLivePublicRooms(viewer.id), getMyRooms(viewer.id)]);
+  // A branch's room belongs to the business dashboard.
+  const mine = allMine.filter((r) => !r.ownerBusinessId && r.isLive);
+  const rooms = others.filter((r) => !r.ownerBusinessId);
+  const faces = await facesIn(viewer.id, [...rooms, ...mine]);
+  const busy = rooms.filter((r) => r.listenerCount > 0);
+  const quiet = rooms.filter((r) => r.listenerCount === 0);
+  const create = <CreateRoomButton accountType={viewer.accountType} currentPlan={viewer.plan} origin={origin} className="w-auto px-5" />;
+
+  const shelf = (title: string, note: string, list: RoomSummary[]) => list.length > 0 && (
+    <section className="space-y-3.5">
+      <div><h2 className="text-2xl font-bold tracking-tight">{title}</h2><p className="mt-0.5 text-sm text-muted-foreground">{note}</p></div>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-4">{list.map((r) => <LiveRoomCard key={r.id} room={r} faces={faces[r.id]} className="w-full" />)}</div>
+    </section>
+  );
 
   return (
-    <div className="mx-auto space-y-9">
+    <div className="space-y-9">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Live
-          </h1>
-          <p className="mt-1.5 text-[15px] text-muted-foreground">
-            Public hangouts playing across Tazama right now.
-          </p>
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Live</h1>
+          <p className="mt-1.5 text-[15px] text-muted-foreground">Same song, same moment, with other people.</p>
         </div>
         {/* The top bar has this button on larger screens. */}
-        <div className="md:hidden">
-          <CreateRoomButton
-            accountType={viewer.accountType}
-            currentPlan={viewer.plan}
-            origin={origin}
-            className="w-auto px-5"
-          />
-        </div>
+        <div className="md:hidden">{create}</div>
       </header>
-
-      {myLive.length > 0 && (
-        <section className="space-y-3.5">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Your live rooms
-          </h2>
-          <div className="flex flex-wrap gap-4">
-            {myLive.map((room) => (
-              <RoomSummaryCard key={room.id} room={room} />
-            ))}
-          </div>
-        </section>
+      {shelf("Happening now", "One tap and you’re in", busy)}
+      {shelf("Your rooms", "Open until you end them", mine)}
+      {shelf("Quiet right now", "Walk in and the music starts", quiet)}
+      {!rooms.length && !mine.length && (
+        <div className="grid justify-items-center rounded-2xl bg-card px-6 py-16 text-center">
+          <span className="grid size-14 place-items-center rounded-full bg-foreground/8"><Headphones className="size-6" /></span>
+          <h2 className="mt-4 text-xl font-bold">No one’s live right now</h2>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">Start a room and bring your people. Everyone hears the same song, adds their own, and talks while it plays.</p>
+          <div className="mt-5">{create}</div>
+        </div>
       )}
-
-      <section className="space-y-3.5">
-        {myLive.length > 0 && (
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Across Tazama
-          </h2>
-        )}
-        {live.length > 0 ? (
-          <div className="flex flex-wrap gap-4">
-            {live.map((room) => (
-              <RoomSummaryCard key={room.id} room={room} />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-6 py-14 text-center">
-            <div className="mx-auto grid size-12 place-items-center rounded-full bg-background text-muted-foreground shadow-soft">
-              <Radio className="size-5" />
-            </div>
-            <p className="mt-4 text-base font-semibold text-foreground">
-              No one’s live right now
-            </p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-              Be the first to start a hangout and others can drop in to listen
-              with you.
-            </p>
-            <div className="mt-5 flex justify-center">
-              <CreateRoomButton
-                accountType={viewer.accountType}
-                currentPlan={viewer.plan}
-                origin={origin}
-                className="w-auto px-5"
-              />
-            </div>
-          </div>
-        )}
-      </section>
     </div>
   );
 }

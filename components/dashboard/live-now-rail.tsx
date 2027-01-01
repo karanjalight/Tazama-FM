@@ -7,6 +7,7 @@ import { Cover } from "@/components/cover";
 import { LiveRoomCard } from "@/components/rooms/live-room-card";
 import { usePrefersReducedMotion } from "@/components/motion/use-prefers-reduced-motion";
 import type { RoomSummary } from "@/lib/rooms/types";
+import type { Face } from "@/lib/social/types";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -17,9 +18,12 @@ const EASE = [0.22, 1, 0.36, 1] as const;
  */
 export function LiveNowRail({
   rooms,
+  faces = {},
   previewCovers = [],
 }: {
   rooms: RoomSummary[];
+  /** Who is in each room, by room id. */
+  faces?: Record<string, Face[]>;
   previewCovers?: (string | null)[];
 }) {
   const reduced = usePrefersReducedMotion();
@@ -50,7 +54,7 @@ export function LiveNowRail({
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {rooms.length
-              ? "Jump into a hangout playing right now"
+              ? "One tap and you’re listening with everyone in there"
               : "Public hangouts playing across Tazama"}
           </p>
         </div>
@@ -71,7 +75,7 @@ export function LiveNowRail({
         >
           {rooms.map((room) => (
             <motion.div key={room.id} variants={item} className="shrink-0">
-              <LiveRoomCard room={room} />
+              <LiveRoomCard room={room} faces={faces[room.id]} />
             </motion.div>
           ))}
         </motion.div>

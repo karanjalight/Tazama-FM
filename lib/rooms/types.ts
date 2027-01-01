@@ -35,6 +35,8 @@ export interface Room {
 /** A room plus the bits the dashboard cards need (host name + live snapshot). */
 export interface RoomSummary extends Room {
   hostName: string;
+  /** Who is in the room right now. */
+  here: string[];
   listenerCount: number;
   nowPlaying: RoomTrack | null;
 }

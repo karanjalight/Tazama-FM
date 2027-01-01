@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronUp,
   ListMusic,
@@ -17,6 +18,8 @@ import { Equalizer } from "@/components/brand/equalizer";
 import { PlayPauseIcon, Scrubber, VolumeSlider } from "@/components/player/controls";
 import { formatTime } from "@/components/player/format";
 import { usePlayer } from "@/components/player/player-provider";
+import { LiveBar, LiveChip } from "@/components/live-room/live-bar";
+import { useLive } from "@/components/live-room/live-provider";
 import { LikeButton } from "@/components/likes/like-button";
 import { cn } from "@/lib/utils";
 
@@ -46,27 +49,36 @@ export function NowPlayingBar() {
     expand,
     isQueueOpen,
     toggleQueue,
+    isRoom,
   } = usePlayer();
 
+  const { live } = useLive();
+  const router = useRouter();
+  const pathname = usePathname() ?? "";
   const hasTrack = current !== null;
   const RepeatGlyph = repeat === "one" ? Repeat1 : Repeat;
 
+  const room = live?.status === "in" ? live.room : null;
+  const onRoomPage = room !== null && pathname === `/dashboard/live/${room.slug}`;
+  const artist = isRoom && room ? `Live in ${room.name}` : (current?.artist ?? "Unknown artist");
+
   return (
     <>
-    {current && (
+    {/* On phones a room's own page has the song and its controls at the top. */}
+    {current && !onRoomPage && (
       <div className="fixed inset-x-2 bottom-17 z-40 overflow-hidden rounded-lg bg-neutral-800 text-white shadow-lift md:hidden">
         <div className="flex h-14 items-center gap-1 pr-1.5 pl-2">
-          <button type="button" onClick={() => expand()} aria-label="Open full screen player" className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <button type="button" onClick={() => (isRoom && room ? router.push(`/dashboard/live/${room.slug}`) : expand())} aria-label={isRoom && room ? `Back to ${room.name}` : "Open full screen player"} className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <Cover title={current.title} src={current.thumbnailUrl ?? undefined} sizes="40px" className="size-10 shrink-0 rounded-md" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{current.title}</span>
-              <span className="block truncate text-xs text-white/70">{current.artist ?? "Unknown artist"}</span>
+              <span className="flex items-center gap-1.5 text-xs text-white/70">{isRoom && <span className="size-1.5 shrink-0 rounded-full bg-brand" />}<span className="truncate">{artist}</span></span>
             </span>
           </button>
-          <LikeButton
+          {room && !isRoom ? <LiveChip onDark /> : <LikeButton
             tone="onDark"
             track={{ videoId: current.youtubeId, title: current.title, artist: current.artist, thumbnailUrl: current.thumbnailUrl }}
-          />
+          />}
           <button type="button" onClick={togglePlay} aria-label={isPlaying ? "Pause" : "Play"} className="grid size-11 place-items-center">
             <PlayPauseIcon playing={isPlaying} className="size-6" />
           </button>
@@ -107,7 +119,7 @@ export function NowPlayingBar() {
                   )}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {current.artist ?? "Unknown artist"}
+                  {artist}
                 </p>
               </div>
             </button>
@@ -139,7 +151,7 @@ export function NowPlayingBar() {
         </div>
 
         {/* ── transport + progress ── */}
-        <div className="flex flex-1 flex-col items-center gap-1.5">
+        {isRoom ? <LiveBar /> : <div className="flex flex-1 flex-col items-center gap-1.5">
           <div className="flex items-center gap-4 text-muted-foreground sm:gap-5">
             <button
               type="button"
@@ -208,7 +220,9 @@ export function NowPlayingBar() {
               {formatTime(durationMs)}
             </span>
           </div>
-        </div>
+        </div>}
+
+        {room && !isRoom && !onRoomPage && <LiveChip />}
 
         {/* ── volume + view controls ── */}
         <div className="hidden items-center justify-end gap-1 lg:flex lg:w-80">
@@ -223,7 +237,7 @@ export function NowPlayingBar() {
           <button
             type="button"
             onClick={toggleQueue}
-            disabled={!hasTrack}
+            disabled={!hasTrack || isRoom}
             aria-label="Toggle Now Playing panel"
             aria-pressed={isQueueOpen && hasTrack}
             className={cn(

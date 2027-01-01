@@ -8,6 +8,7 @@ import { MobileBottomNav } from "@/components/dashboard/mobile-bottom-nav";
 import { ProfileMenu } from "@/components/dashboard/profile-menu";
 import { NowPlayingBar } from "@/components/dashboard/now-playing-bar";
 import { DashboardMain } from "@/components/dashboard/dashboard-main";
+import { LiveProvider } from "@/components/live-room/live-provider";
 import { PlayerProvider } from "@/components/player/player-provider";
 import { NowPlayingPanel } from "@/components/player/now-playing-panel";
 import { LikesProvider } from "@/components/likes/likes-provider";
@@ -61,6 +62,7 @@ export default async function DashboardLayout({
     <LikesProvider initialLikedIds={likedIds}>
     <PlayerProvider>
       <NotificationProvider viewerId={profile.id}>
+      <LiveProvider>
       <div data-listener-shell className="min-h-svh bg-background text-foreground md:h-svh md:min-h-0 md:overflow-hidden md:bg-(--canvas)">
         <DarkByDefault />
         <Sidebar likedCount={likedIds.length} playlists={playlists} genres={profile.genrePreferences} />
@@ -106,6 +108,7 @@ export default async function DashboardLayout({
         <NowPlayingPanel />
         <MobileBottomNav />
       </div>
+      </LiveProvider>
       </NotificationProvider>
     </PlayerProvider>
     </LikesProvider>

@@ -16,8 +16,8 @@ import {
   type YTPlayer,
 } from "./yt";
 import { PlayerStage } from "./player-stage";
+import { quick } from "@/lib/quick";
 import { recordRecent } from "./recent";
-import { logPlayAction } from "@/lib/social/actions";
 
 /** The minimal track shape the player needs (a catalog `Track` satisfies it). */
 export interface PlayerTrack {
@@ -26,6 +26,16 @@ export interface PlayerTrack {
   title: string;
   artist: string | null;
   thumbnailUrl: string | null;
+}
+
+/** What a live room wants to know while it's choosing the music. */
+export interface RoomDriver {
+  /** The song finished, or can't be played here. */
+  onEnded: (dead: boolean) => void;
+  /** Play or pause was pressed: the room decides where to pick up. */
+  onToggle: () => void;
+  /** The listener put something else on. */
+  onTakeover: () => void;
 }
 
 export interface PlayerContextValue {
@@ -76,7 +86,15 @@ export interface PlayerContextValue {
   /** Whether the right-hand Now Playing / Up Next panel is open (desktop). */
   isQueueOpen: boolean;
 
+  /** A live room is choosing the songs, so skipping and seeking are off. */
+  isRoom: boolean;
+
   // ── actions ──────────────────────────────────────────────────────────────
+  /** Hand the player to a live room, starting this song part way in. */
+  playRoom: (track: PlayerTrack, startMs: number, driver: RoomDriver) => void;
+  /** Take the player back from a live room. The song carries on unless told to stop. */
+  releaseRoom: (stop?: boolean) => void;
+  pause: () => void;
   /** Load + play a track. Pass a list to make it the queue (jumps to `track`). */
   play: (track: PlayerTrack, queue?: PlayerTrack[]) => void;
   togglePlay: () => void;
@@ -183,6 +201,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     youtubeId: string;
     startSeconds?: number;
   } | null>(null);
+  /** Set while a live room is choosing the songs. */
+  const roomRef = React.useRef<RoomDriver | null>(null);
+  const [isRoom, setIsRoom] = React.useState(false);
   /** Consecutive load errors — guards against looping a fully-dead queue. */
   const errorStreakRef = React.useRef(0);
 
@@ -330,11 +351,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const beginPlay = React.useCallback(
-    (track: PlayerTrack) => {
+    (track: PlayerTrack, source: "dashboard" | "room" = "dashboard") => {
       reportPlay();
-      const id = logPlayAction(
+      const id = quick(
+        "played",
         { youtubeId: track.youtubeId, title: track.title, artist: track.artist, thumbnailUrl: track.thumbnailUrl },
-        "dashboard",
+        source,
       );
       const entry = { id, savedId: null as string | null, seconds: 0, length: 0 };
       playRef.current = entry;
@@ -383,9 +405,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [playOrderPos],
   );
 
+  // ── live rooms ────────────────────────────────────────────────────────────
+  const playRoom = React.useCallback(
+    (track: PlayerTrack, startMs: number, driver: RoomDriver) => {
+      roomRef.current = driver;
+      setIsRoom(true);
+      errorStreakRef.current = 0;
+      setQueue([track]);
+      setOrder([0]);
+      setOrderPos(0);
+      const again = latest.current.currentTrack?.youtubeId === track.youtubeId;
+      // Written now as well, so an event that fires straight away sees this song.
+      Object.assign(latest.current, { queue: [track], order: [0], orderPos: 0, currentTrack: track });
+      setCurrentTrack(track);
+      setPositionMs(startMs);
+      if (!again) setDurationMs(0);
+      setIsBuffering(true);
+      commandLoad(track.youtubeId, startMs / 1000);
+      if (!again) beginPlay(track, "room");
+    },
+    [commandLoad, beginPlay],
+  );
+
+  const releaseRoom = React.useCallback((stop = false) => {
+    if (!roomRef.current) return;
+    roomRef.current = null;
+    setIsRoom(false);
+    if (!stop) return;
+    reportPlay();
+    playRef.current = null;
+    pendingRef.current = null;
+    playerRef.current?.pauseVideo?.();
+    setIsPlaying(false);
+    setIsBuffering(false);
+    setCurrentTrack(null);
+    setQueue([]);
+    setOrder([]);
+  }, [reportPlay]);
+
+  const pause = React.useCallback(() => playerRef.current?.pauseVideo?.(), []);
+
   // ── public actions ────────────────────────────────────────────────────────
   const play = React.useCallback(
     (track: PlayerTrack, q?: PlayerTrack[]) => {
+      if (roomRef.current) {
+        const room = roomRef.current;
+        roomRef.current = null;
+        setIsRoom(false);
+        room.onTakeover();
+      }
       const base = q && q.length ? q : [track];
       let startIndex = base.findIndex((t) => t.id === track.id);
       let nextQueue = base;
@@ -420,6 +488,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const togglePlay = React.useCallback(() => {
+    if (roomRef.current) return roomRef.current.onToggle();
     const p = playerRef.current;
     if (!p || !latest.current.currentTrack) return;
     // onStateChange is the source of truth for isPlaying; just issue the command.
@@ -428,6 +497,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const next = React.useCallback(() => {
+    if (roomRef.current) return;
     const { order, orderPos, repeat } = latest.current;
     // Manual skip always moves on, even under repeat-one.
     const eff: Repeat = repeat === "one" ? "all" : repeat;
@@ -435,6 +505,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [advanceTo]);
 
   const previous = React.useCallback(() => {
+    if (roomRef.current) return;
     const p = playerRef.current;
     const { order, orderPos, repeat } = latest.current;
     // More than 3s in → restart the current track instead of stepping back.
@@ -739,6 +810,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               }
               setIsPlaying(false);
               setIsBuffering(false);
+              if (roomRef.current) return roomRef.current.onEnded(false);
               const { repeat, order, orderPos } = latest.current;
               if (repeat === "one") {
                 e.target.seekTo(0, true);
@@ -772,6 +844,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
             reportUnplayable(track.youtubeId); // silent
             playRef.current = null; // never played, so it isn't a skip
+            if (roomRef.current) {
+              setIsPlaying(false);
+              setIsBuffering(false);
+              return roomRef.current.onEnded(true);
+            }
             errorStreakRef.current += 1;
 
             const { order, orderPos, repeat } = latest.current;
@@ -838,7 +915,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   // ── endless radio: top the queue up before it runs out ────────────────────
   React.useEffect(() => {
-    if (!autoRadio || !currentTrack) return;
+    if (!autoRadio || !currentTrack || isRoom) return;
     // Only fetch when we're within two tracks of the end of the play order.
     if (orderPos < order.length - 2) return;
     if (radioFetchingRef.current) return;
@@ -862,7 +939,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       .finally(() => {
         radioFetchingRef.current = false;
       });
-  }, [autoRadio, currentTrack, orderPos, order.length, appendToQueue]);
+  }, [autoRadio, currentTrack, orderPos, order.length, appendToQueue, isRoom]);
 
   // ── poll playback position while playing ──────────────────────────────────
   React.useEffect(() => {
@@ -912,6 +989,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       videoMode,
       autoRadio,
       isQueueOpen,
+      isRoom,
+      playRoom,
+      releaseRoom,
+      pause,
       play,
       togglePlay,
       next,
@@ -952,6 +1033,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       videoMode,
       autoRadio,
       isQueueOpen,
+      isRoom,
+      playRoom,
+      releaseRoom,
+      pause,
       play,
       togglePlay,
       next,

@@ -4,6 +4,7 @@
  * are only returned to their host/members). SERVER ONLY.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
+import { whoIsHere } from "@/lib/live/store";
 import type {
   Room,
   RoomSummary,
@@ -95,43 +96,29 @@ export async function getRoomBySlug(slug: string): Promise<Room | null> {
   return data ? mapRoom(data as RoomRow) : null;
 }
 
-export async function isRoomMember(
-  roomId: string,
-  userId: string,
-): Promise<boolean> {
-  const admin = createAdminClient();
-  if (!admin) return false;
-  const { data } = await admin
-    .from("room_members")
-    .select("user_id")
-    .eq("room_id", roomId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  return !!data;
-}
-
-/** Decorate raw room rows with member count and now-playing track. */
+/** Decorate raw room rows with who is in them now and now-playing track. */
 async function summarize(rows: RoomRow[]): Promise<RoomSummary[]> {
   const decorate = (
     r: RoomRow,
-    listenerCount: number,
+    here: string[],
     nowPlaying: RoomTrack | null,
     hostName: string,
   ): RoomSummary => ({
     ...mapRoom(r),
     hostName,
-    listenerCount,
+    here,
+    listenerCount: here.length,
     nowPlaying,
   });
 
   const admin = createAdminClient();
   if (!admin || rows.length === 0) {
-    return rows.map((r) => decorate(r, 0, null, r.host_name || "Host"));
+    return rows.map((r) => decorate(r, [], null, r.host_name || "Host"));
   }
 
   const ids = rows.map((r) => r.id);
-  const [{ data: members }, { data: playback }, hostNames] = await Promise.all([
-    admin.from("room_members").select("room_id").in("room_id", ids),
+  const [here, { data: playback }, hostNames] = await Promise.all([
+    whoIsHere(ids),
     admin.from("room_playback").select("room_id, track").in("room_id", ids),
     namesByActorId(
       admin,
@@ -139,10 +126,6 @@ async function summarize(rows: RoomRow[]): Promise<RoomSummary[]> {
     ),
   ]);
 
-  const counts = new Map<string, number>();
-  for (const m of (members ?? []) as { room_id: string }[]) {
-    counts.set(m.room_id, (counts.get(m.room_id) ?? 0) + 1);
-  }
   const nowPlaying = new Map(
     ((playback ?? []) as { room_id: string; track: unknown }[]).map((p) => [
       p.room_id,
@@ -153,12 +136,14 @@ async function summarize(rows: RoomRow[]): Promise<RoomSummary[]> {
   return rows.map((r) =>
     decorate(
       r,
-      counts.get(r.id) ?? 0,
+      here.get(r.id) ?? [],
       nowPlaying.get(r.id) ?? null,
       hostNames.get(r.host_id) ?? (r.host_name || "Host"),
     ),
   );
 }
+
+const busiest = (rooms: RoomSummary[]) => rooms.sort((a, b) => b.listenerCount - a.listenerCount);
 
 /** Rooms the viewer hosts, newest first. */
 export async function getMyRooms(viewerId: string): Promise<RoomSummary[]> {
@@ -173,7 +158,7 @@ export async function getMyRooms(viewerId: string): Promise<RoomSummary[]> {
   return summarize((data ?? []) as RoomRow[]);
 }
 
-/** Recent public rooms for the marketing landing (live first). No auth needed. */
+/** Open public rooms for the marketing landing, busiest first. No auth needed. */
 export async function getPublicRooms(limit = 12): Promise<RoomSummary[]> {
   const admin = createAdminClient();
   if (!admin) return [];
@@ -181,10 +166,10 @@ export async function getPublicRooms(limit = 12): Promise<RoomSummary[]> {
     .from("rooms")
     .select("*")
     .eq("access", "public")
-    .order("is_live", { ascending: false })
+    .eq("is_live", true)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return summarize((data ?? []) as RoomRow[]);
+  return busiest(await summarize((data ?? []) as RoomRow[]));
 }
 
 /** ALL live, public rooms for the dashboard "Live now" strip (newest first). */
@@ -198,7 +183,7 @@ export async function getLiveRooms(limit = 24): Promise<RoomSummary[]> {
     .eq("is_live", true)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return summarize((data ?? []) as RoomRow[]);
+  return busiest(await summarize((data ?? []) as RoomRow[]));
 }
 
 /**
@@ -238,10 +223,10 @@ export async function getLivePublicRooms(
     .eq("access", "public")
     .eq("is_live", true)
     .order("created_at", { ascending: false })
-    .limit(12);
+    .limit(48);
   if (excludeHostId) q = q.neq("host_id", excludeHostId);
   const { data } = await q;
-  return summarize((data ?? []) as RoomRow[]);
+  return busiest(await summarize((data ?? []) as RoomRow[]));
 }
 
 /**

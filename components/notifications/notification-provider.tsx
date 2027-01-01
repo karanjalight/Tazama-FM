@@ -6,15 +6,9 @@ import { toast } from "sonner";
 
 import { createClient } from "@/lib/supabase/client";
 import { usePlayer } from "@/components/player/player-provider";
-import {
-  getVoiceNoteUrlAction,
-  markVoiceNotePlayedAction,
-  listPendingVoiceNotesAction,
-  getMessageNotificationAction,
-  getCountsAction,
-} from "@/app/dashboard/chats/actions";
 import { recordBackgroundPlaybackOutcome, canSendNotifications } from "@/lib/voice/capabilities";
 import type { MessageKind } from "@/lib/chats/types";
+import { quick } from "@/lib/quick";
 import type { PendingVoiceNote } from "@/lib/voice/store";
 
 const DUCK_VOLUME = 15;
@@ -58,10 +52,6 @@ export function useChatsUnreadCount(): number {
  * and shared-track messages get a toast when the app is open elsewhere, or
  * a browser notification when backgrounded — same permission-gated,
  * best-effort mechanism, just without an audio element.
- *
- * Scope note: mounted inside app/dashboard/layout.tsx, so this is NOT
- * active on a live Room page (app/rooms/[slug], a separate route tree with
- * its own independent YouTube player instance, not reachable from here).
  */
 export function NotificationProvider({
   viewerId,
@@ -82,7 +72,7 @@ export function NotificationProvider({
   const activeAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const refreshUnreadCount = React.useCallback(async () => {
-    const next = await getCountsAction().catch(() => null);
+    const next = await quick("counts").catch(() => null);
     if (next) setCounts(next);
   }, []);
 
@@ -99,7 +89,7 @@ export function NotificationProvider({
   // landing in the same conversation).
   React.useEffect(() => {
     let cancelled = false;
-    getCountsAction().then((next) => {
+    quick("counts").then((next) => {
       if (!cancelled) setCounts(next);
     }, () => {});
     return () => {
@@ -133,7 +123,7 @@ export function NotificationProvider({
       // redundant with the message just appearing in view.
       if (pathname === `/dashboard/chats/${row.conversation_id}`) return;
 
-      const { url } = await getVoiceNoteUrlAction(row.id);
+      const { url } = await quick("voiceUrl", row.id).catch(() => ({ url: null }));
       if (!url) return;
 
       const { currentTrack, volume, isPlaying } = playerRef.current;
@@ -152,7 +142,7 @@ export function NotificationProvider({
       try {
         await audio.play();
         recordBackgroundPlaybackOutcome("allowed");
-        void markVoiceNotePlayedAction(row.id);
+        void quick("voicePlayed", row.id).catch(() => {});
       } catch (err) {
         restore();
         recordBackgroundPlaybackOutcome("blocked");
@@ -176,7 +166,7 @@ export function NotificationProvider({
       // toast/notification on top would just be noise.
       if (pathname === `/dashboard/chats/${row.conversation_id}`) return;
 
-      const preview = await getMessageNotificationAction(row.id);
+      const preview = await quick("describe", row.id).catch(() => null);
       if (!preview) return;
 
       if (document.visibilityState === "visible") {
@@ -250,7 +240,7 @@ export function NotificationProvider({
   React.useEffect(() => {
     async function checkPending() {
       if (document.visibilityState !== "visible") return;
-      const pending = await listPendingVoiceNotesAction().catch(() => []);
+      const pending = await quick("pendingVoice").catch(() => []);
       surfacePending(pending);
     }
     void checkPending();

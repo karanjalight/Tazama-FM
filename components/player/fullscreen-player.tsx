@@ -91,6 +91,7 @@ export function FullscreenPlayer({
     toggleShuffle,
     toggleVideo,
     collapse,
+    isRoom,
   } = usePlayer();
   const reduced = usePrefersReducedMotion();
 
@@ -138,9 +139,9 @@ export function FullscreenPlayer({
   const barsVisible = !videoMode || !isPlaying || isBuffering || showControls;
 
   // ── keyboard shortcuts (read live values via a ref to avoid re-binding) ─────
-  const live = React.useRef({ positionMs, volume, isMuted });
+  const live = React.useRef({ positionMs, volume, isMuted, isRoom });
   React.useEffect(() => {
-    live.current = { positionMs, volume, isMuted };
+    live.current = { positionMs, volume, isMuted, isRoom };
   });
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -156,10 +157,10 @@ export function FullscreenPlayer({
           handleTogglePlay();
           break;
         case "ArrowRight":
-          seekTo(s.positionMs + 5000);
+          if (!s.isRoom) seekTo(s.positionMs + 5000);
           break;
         case "ArrowLeft":
-          seekTo(Math.max(0, s.positionMs - 5000));
+          if (!s.isRoom) seekTo(Math.max(0, s.positionMs - 5000));
           break;
         case "ArrowUp":
           setVolume(Math.min(100, vol + 5));
@@ -320,7 +321,7 @@ export function FullscreenPlayer({
               onSeek={seekTo}
               tone="onDark"
               size="md"
-              className="flex-1"
+              className={cn("flex-1", isRoom && "pointer-events-none")}
             />
             <span className="w-10 shrink-0 font-mono text-xs text-white/70">
               {formatTime(durationMs)}
@@ -330,12 +331,13 @@ export function FullscreenPlayer({
           {/* transport */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 sm:gap-4">
-              <IconButton label="Shuffle" onClick={toggleShuffle} active={shuffle}>
+              {/* In a live room, the room chooses what comes next. */}
+              {!isRoom && <IconButton label="Shuffle" onClick={toggleShuffle} active={shuffle}>
                 <Shuffle className="size-5" />
-              </IconButton>
-              <IconButton label="Previous" onClick={previous}>
+              </IconButton>}
+              {!isRoom && <IconButton label="Previous" onClick={previous}>
                 <SkipBack className="size-6 fill-current" />
-              </IconButton>
+              </IconButton>}
               <button
                 type="button"
                 onClick={handleTogglePlay}
@@ -344,16 +346,16 @@ export function FullscreenPlayer({
               >
                 <PlayPauseIcon playing={isPlaying} className="size-7" />
               </button>
-              <IconButton label="Next" onClick={next}>
+              {!isRoom && <IconButton label="Next" onClick={next}>
                 <SkipForward className="size-6 fill-current" />
-              </IconButton>
-              <IconButton
+              </IconButton>}
+              {!isRoom && <IconButton
                 label={`Repeat: ${repeat}`}
                 onClick={toggleRepeat}
                 active={repeat !== "off"}
               >
                 <RepeatGlyph className="size-5" />
-              </IconButton>
+              </IconButton>}
               {currentTrack && (
                 <LikeButton
                   size="md"

@@ -9,6 +9,9 @@ const AUTH_ONLY_PATHS = ["/login", "/signup"];
 /** Paths that require a signed-in user. */
 const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/business"];
 
+const LIVE_ROOM = /^\/dashboard\/live\/[a-z0-9-]+$/;
+const HEADED = "tz_headed";
+
 /**
  * Refreshes the Supabase auth session on every request and enforces coarse
  * route protection. Fine-grained checks (e.g. "is onboarding complete?") live
@@ -69,7 +72,22 @@ export async function updateSession(request: NextRequest) {
   const authed = !!user || hasDemo;
 
   if (!authed && isProtected) {
-    return redirectKeepingCookies(request, response, "/login");
+    const redirect = redirectKeepingCookies(request, response, "/login");
+    // Someone following a link to a live room should end up in it once they've signed in.
+    if (LIVE_ROOM.test(pathname)) redirect.cookies.set(HEADED, pathname, { maxAge: 1800, sameSite: "lax", httpOnly: true, path: "/" });
+    return redirect;
+  }
+
+  // From a shared room link, straight to making an account.
+  const room = `/dashboard/live/${request.nextUrl.searchParams.get("room")}`;
+  if (!authed && pathname === "/signup" && LIVE_ROOM.test(room)) response.cookies.set(HEADED, room, { maxAge: 1800, sameSite: "lax", httpOnly: true, path: "/" });
+
+  // Signing in, by password or Google, and signing up all end here.
+  const headed = request.cookies.get(HEADED)?.value;
+  if (authed && pathname === "/dashboard" && headed) {
+    const redirect = redirectKeepingCookies(request, response, LIVE_ROOM.test(headed) ? headed : "/dashboard");
+    redirect.cookies.delete(HEADED);
+    return redirect;
   }
 
   if (authed && isAuthOnly) {

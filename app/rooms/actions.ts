@@ -43,6 +43,17 @@ async function resolveActor(
   return { id: guest.id, name: guest.name };
 }
 
+/** A private room is for its host and the people let in. Branch rooms are open to anyone with the link. */
+async function mayUse(roomId: string, actorId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  if (!admin) return false;
+  const { data: room } = await admin.from("rooms").select("host_id, access, owner_business_id").eq("id", roomId).maybeSingle();
+  if (!room) return false;
+  if (room.owner_business_id || room.host_id === actorId) return true;
+  const { data: member } = await admin.from("room_members").select("role").eq("room_id", roomId).eq("user_id", actorId).maybeSingle();
+  return member ? member.role !== "removed" : room.access === "public";
+}
+
 const createSchema = z.object({
   name: z.string().trim().min(2, "Give your hangout a name.").max(60),
   about: z.string().trim().max(280).default(""),
@@ -169,7 +180,7 @@ export async function deleteRoom(roomId: string): Promise<{ ok: boolean }> {
 export async function joinRoom(roomId: string): Promise<{ ok: boolean }> {
   const viewer = await getRoomViewer();
   const admin = createAdminClient();
-  if (!viewer || !admin) return { ok: false };
+  if (!viewer || !admin || !(await mayUse(roomId, viewer.id))) return { ok: false };
   const { error } = await admin
     .from("room_members")
     .upsert(
@@ -190,7 +201,7 @@ export async function addToQueue(
 ): Promise<{ ok: boolean }> {
   const actor = await resolveActor(roomId);
   const admin = createAdminClient();
-  if (!actor || !admin) return { ok: false };
+  if (!actor || !admin || !(await mayUse(roomId, actor.id))) return { ok: false };
   const parsed = trackSchema.safeParse(track);
   if (!parsed.success) return { ok: false };
 
@@ -237,7 +248,7 @@ export async function toggleLike(
 ): Promise<{ ok: boolean; liked: boolean }> {
   const actor = await resolveActor(roomId);
   const admin = createAdminClient();
-  if (!actor || !admin) return { ok: false, liked: false };
+  if (!actor || !admin || !(await mayUse(roomId, actor.id))) return { ok: false, liked: false };
 
   const { data: existing } = await admin
     .from("room_track_likes")
@@ -271,6 +282,8 @@ export async function markPlayed(
   const viewer = await getRoomViewer();
   const admin = createAdminClient();
   if (!viewer || !admin) return { ok: false };
+  const { data: room } = await admin.from("rooms").select("host_id").eq("id", roomId).maybeSingle();
+  if (room?.host_id !== viewer.id) return { ok: false };
   const { error } = await admin
     .from("room_queue")
     .update({ played: true })
@@ -327,6 +340,8 @@ export async function savePlayback(
 /** Client refetch after a broadcast "queue changed" ping. */
 export async function fetchQueue(roomId: string): Promise<QueueItem[]> {
   const viewer = await getRoomViewer();
+  // Guests have no account; they only ever have business for a branch room.
+  if (!(await mayUse(roomId, viewer?.id ?? "00000000-0000-0000-0000-000000000000"))) return [];
   return getRoomQueue(roomId, viewer?.id ?? null);
 }
 

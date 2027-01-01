@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Loader2, Pause, Play } from "lucide-react";
 
-import { getVoiceNoteUrlAction, markVoiceNotePlayedAction } from "@/app/dashboard/chats/actions";
+import { quick } from "@/lib/quick";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/chats/types";
 
@@ -71,7 +71,7 @@ export function VoiceMessage({
     }
 
     setStatus("loading");
-    const { url } = await getVoiceNoteUrlAction(message.id);
+    const { url } = await quick("voiceUrl", message.id).catch(() => ({ url: null }));
     if (!url) {
       setStatus("idle");
       return;
@@ -88,7 +88,7 @@ export function VoiceMessage({
     });
     if (!isOwn && !markedPlayedRef.current) {
       markedPlayedRef.current = true;
-      void markVoiceNotePlayedAction(message.id);
+      void quick("voicePlayed", message.id).catch(() => {});
     }
     void audio.play();
   }

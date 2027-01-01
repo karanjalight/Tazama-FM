@@ -39,6 +39,7 @@ export function NowPlayingPanel() {
     shuffle,
     autoRadio,
     isQueueOpen,
+    isRoom,
     togglePlay,
     next,
     previous,
@@ -60,7 +61,7 @@ export function NowPlayingPanel() {
       aria-label="Now playing"
       className={cn(
         "fixed top-2 right-2 bottom-22 z-30 w-85 flex-col overflow-hidden rounded-xl bg-background",
-        isQueueOpen && current ? "hidden xl:flex" : "hidden",
+        isQueueOpen && current && !isRoom ? "hidden xl:flex" : "hidden",
       )}
     >
       {/* header */}

@@ -3,18 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { seeActivityAction } from "@/app/dashboard/people/actions";
 import { Cover } from "@/components/cover";
 import { refreshCounts } from "@/components/notifications/notification-provider";
 import type { Activity } from "@/lib/social/types";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Avatar } from "./avatar";
+import { quick } from "@/lib/quick";
 import { FollowButton } from "./buttons";
 
 const SAID = { follow: "started following you.", like: "liked your post.", comment: "commented:", vote: "voted in your battle." };
 
 export function ActivityList({ items }: { items: Activity[] }) {
-  React.useEffect(() => { void seeActivityAction().then(refreshCounts, () => {}); }, []);
+  React.useEffect(() => { void quick("seen").then(refreshCounts, () => {}); }, []);
   if (!items.length) return <div className="py-20 text-center"><p className="text-lg font-bold">All quiet</p><p className="mx-auto mt-1 max-w-72 text-sm text-muted-foreground">Follows, likes, votes and comments land here. Post something to get it going.</p></div>;
   return (
     <ul className="space-y-1">

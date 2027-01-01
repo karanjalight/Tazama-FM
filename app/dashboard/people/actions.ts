@@ -81,9 +81,9 @@ export async function deleteCommentAction(commentId: string): Promise<Ok> {
   return error ? NO : { ok: true };
 }
 
-export async function reportAction(subject: "post" | "comment" | "person", id: string, reason = ""): Promise<Ok> {
+export async function reportAction(subject: "post" | "comment" | "person" | "live", id: string, reason = ""): Promise<Ok> {
   const me = await getCurrentProfile();
-  if (!me || !isUuid(id) || !["post", "comment", "person"].includes(subject)) return NO;
+  if (!me || !isUuid(id) || !["post", "comment", "person", "live"].includes(subject)) return NO;
   const { error } = (await createAdminClient()?.rpc("report_social", { p_reporter: me.id, p_subject: subject, p_id: id, p_reason: text(reason, 200) })) ?? { error: true };
   return error ? NO : { ok: true };
 }

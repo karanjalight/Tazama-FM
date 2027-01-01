@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
  * its own between the sidebar, the player bar and (on xl, when open) the
  * Now Playing panel; on mobile the page itself scrolls.
  *
- * Chats is an app-like fixed-height view (its own split-pane shell computes an
- * exact height and scrolls its panes internally), so it gets no padding.
+ * Chats and live rooms are app-like fixed-height views (each works out an exact
+ * height and scrolls its own panes), so they get no padding.
  */
 export function DashboardMain({ actions, children }: { actions: React.ReactNode; children: React.ReactNode }) {
-  const { isQueueOpen, currentTrack } = usePlayer();
+  const { isQueueOpen, currentTrack, isRoom } = usePlayer();
   const pathname = usePathname() ?? "";
-  const isChats = pathname.startsWith("/dashboard/chats");
+  const isApp = pathname.startsWith("/dashboard/chats") || pathname.startsWith("/dashboard/live/");
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = React.useState(false);
 
@@ -33,7 +33,7 @@ export function DashboardMain({ actions, children }: { actions: React.ReactNode;
       onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)}
       className={cn(
         "relative transition-[margin] duration-300 md:mt-2 md:mr-2 md:ml-74 md:h-[calc(100svh-6rem)] md:overflow-y-auto md:overscroll-contain md:rounded-xl md:bg-background",
-        isQueueOpen && currentTrack && "xl:mr-89",
+        isQueueOpen && currentTrack && !isRoom && "xl:mr-89",
       )}
     >
       <div className={cn(
@@ -44,7 +44,7 @@ export function DashboardMain({ actions, children }: { actions: React.ReactNode;
         <TopBarStart hideSearch={pathname === "/dashboard/search"} />
         <div className="flex shrink-0 items-center gap-2">{actions}</div>
       </div>
-      <main className={cn(isChats ? "p-0" : "px-4 pt-4 pb-44 sm:px-6 md:pt-2 md:pb-12 lg:px-8")}>{children}</main>
+      <main className={cn(isApp ? "p-0" : "px-4 pt-4 pb-44 sm:px-6 md:pt-2 md:pb-12 lg:px-8")}>{children}</main>
     </div>
   );
 }

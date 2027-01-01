@@ -6,10 +6,10 @@ import { Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 
 import { startDmAction } from "@/app/dashboard/chats/actions";
-import { followAction } from "@/app/dashboard/people/actions";
 import { usePlayer } from "@/components/player/player-provider";
 import { toTrack } from "@/lib/social/song";
 import type { Song } from "@/lib/social/types";
+import { quick } from "@/lib/quick";
 import { cn } from "@/lib/utils";
 import { SOFT, SOLID } from "./pills";
 
@@ -21,7 +21,7 @@ export function FollowButton({ person, className, onChange }: { person: { id: st
     setOn(next);
     onChange?.(next);
     start(async () => {
-      if ((await followAction(person.id, next).catch(() => null))?.ok) return;
+      if ((await quick("follow", person.id, next).catch(() => null))?.ok) return;
       setOn(!next);
       onChange?.(!next);
       toast.error("That didn’t go through. Please try again.");

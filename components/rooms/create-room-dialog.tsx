@@ -85,7 +85,7 @@ export function CreateRoomDialog({
     if (upgrading) {
       // Account-level subscription — unlock all rooms. Pay, then land in the room.
       const err = await startCheckout(plan, {
-        callbackPath: `/rooms/${res.slug}`,
+        callbackPath: `/dashboard/live/${res.slug}`,
       });
       if (err) {
         // Checkout couldn't start; still drop them into their (free) room.
@@ -93,7 +93,7 @@ export function CreateRoomDialog({
           description: err,
         });
         onOpenChange(false);
-        router.push(`/rooms/${res.slug}`);
+        router.push(`/dashboard/live/${res.slug}`);
         return;
       }
       return; // browser is navigating to Paystack
@@ -101,7 +101,7 @@ export function CreateRoomDialog({
 
     toast.success("Your hangout is live 🎧");
     onOpenChange(false);
-    router.push(`/rooms/${res.slug}`);
+    router.push(`/dashboard/live/${res.slug}`);
   }
 
   const slide = (dir: 1 | -1) =>

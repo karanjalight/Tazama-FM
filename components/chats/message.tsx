@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { CircleAlert, CornerUpLeft, Headphones, SmilePlus, Trash2 } from "lucide-react";
 
-import { trackSharePlayedAction } from "@/app/dashboard/chats/actions";
 import { Cover } from "@/components/cover";
 import { Avatar } from "@/components/social/avatar";
 import { SongButton } from "@/components/social/buttons";
@@ -13,6 +12,7 @@ import { SongLine } from "@/components/social/song-picker";
 import { VoiceMessage } from "@/components/voice/voice-message";
 import type { ChatMessage } from "@/lib/chats/types";
 import type { Face, Song } from "@/lib/social/types";
+import { quick } from "@/lib/quick";
 import { cn } from "@/lib/utils";
 
 export const EMOJIS = ["❤️", "🔥", "😂", "😮", "😢", "🙌"];
@@ -53,7 +53,7 @@ export function Message({ m, mine, viewerId, by, showName, last, playVoice, song
           {m.deleted ? <p className="rounded-3xl border border-border px-4 py-2 text-sm text-muted-foreground italic">Message unsent</p>
             : m.kind === "track" && m.track ? <TrackBubble m={m} song={m.track} mine={mine} queue={songs} />
             : m.kind === "voice" ? <div className="w-64 max-w-full"><VoiceMessage message={m} isOwn={mine} autoPlay={playVoice} /></div>
-            : m.kind === "room" && m.room ? <Link href={`/rooms/${m.room.slug}`} className="block w-64 max-w-full rounded-3xl bg-linear-135 from-brand-strong to-fuchsia-800 p-4 text-white transition hover:brightness-110"><Headphones className="size-7" /><span className="mt-2 block text-lg leading-tight font-bold">{m.room.name}</span><span className="mt-0.5 block text-sm text-white/80">Same song, same moment, together.</span><span className="mt-3 grid h-9 place-items-center rounded-full bg-white text-sm font-bold text-black">Join</span></Link>
+            : m.kind === "room" && m.room ? <Link href={`/dashboard/live/${m.room.slug}`} className="block w-64 max-w-full rounded-3xl bg-linear-135 from-brand-strong to-fuchsia-800 p-4 text-white transition hover:brightness-110"><Headphones className="size-7" /><span className="mt-2 block text-lg leading-tight font-bold">{m.room.name}</span><span className="mt-0.5 block text-sm text-white/80">Same song, same moment, together.</span><span className="mt-3 grid h-9 place-items-center rounded-full bg-white text-sm font-bold text-black">Join</span></Link>
             : m.kind === "post" ? <PostBubble m={m} bubble={bubble} />
             : loud ? <p className="text-5xl leading-tight">{m.body}</p>
             : <p className={cn(bubble, "px-4 py-2 text-[15px] leading-snug break-words whitespace-pre-wrap")}>{m.body}</p>}
@@ -77,7 +77,7 @@ function TrackBubble({ m, song, mine, queue }: { m: ChatMessage; song: Song; min
       <div className="flex items-center gap-3 p-3.5">
         <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm leading-tight font-bold">{song.title}</p><p className="mt-0.5 truncate text-xs text-white/70">{song.artist}</p></div>
         {/* Whoever shared it earns points when someone plays it. */}
-        <span onClickCapture={() => { if (!mine && !m.status) void trackSharePlayedAction(m.id); }}><SongButton song={song} queue={queue} className="size-11" /></span>
+        <span onClickCapture={() => { if (!mine && !m.status) void quick("sharePlayed", m.id).catch(() => {}); }}><SongButton song={song} queue={queue} className="size-11" /></span>
       </div>
     </div>
   );

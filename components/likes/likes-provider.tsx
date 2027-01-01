@@ -3,7 +3,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 
-import { likeTrack, unlikeTrack } from "@/app/dashboard/likes/actions";
+import { quick } from "@/lib/quick";
 import type { LikeInput } from "@/lib/likes/types";
 
 /**
@@ -61,7 +61,7 @@ export function LikesProvider({
         return next;
       });
 
-      const action = wasLiked ? unlikeTrack(id) : likeTrack(track);
+      const action = wasLiked ? quick("unlike", id) : quick("like", track);
       action
         .then((res) => {
           if (res.ok) return;

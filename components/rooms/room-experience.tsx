@@ -28,10 +28,10 @@ import { useYouTube } from "@/lib/rooms/use-youtube";
 import { useRoomChannel } from "@/lib/rooms/use-room-channel";
 import { useBranchPlayback } from "@/lib/business/use-branch-playback";
 import { roomGenreLabel } from "@/lib/room-genres";
+import { quick } from "@/lib/quick";
 import { cn } from "@/lib/utils";
 import { FREE_MINUTES_CAP, type SubscriptionPlan } from "@/lib/billing/plans";
 import { roomUrl } from "@/lib/rooms/slug";
-import { logPlayAction } from "@/lib/social/actions";
 import {
   addToQueue,
   toggleLike as toggleLikeAction,
@@ -159,7 +159,8 @@ export function RoomExperience({
   const loadTrack = React.useCallback((track: RoomTrack) => {
     appliedIdRef.current = track.youtubeId;
     ytRef.current.load(track.youtubeId);
-    void logPlayAction(
+    void quick(
+      "played",
       {
         youtubeId: track.youtubeId,
         title: track.title,
@@ -167,7 +168,7 @@ export function RoomExperience({
         thumbnailUrl: track.thumbnailUrl,
       },
       "room",
-    );
+    ).catch(() => {});
   }, []);
 
   // Apply a pending seek (and optional pause) once playback actually starts.

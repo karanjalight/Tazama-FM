@@ -34,7 +34,7 @@ export function LiveRoomCard({
           sizes="280px"
           className="transition duration-300 group-hover:scale-[1.01]"
         />
-        {room.isLive && (
+        {room.isLive && room.listenerCount > 0 && (
           <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
             <Radio className="size-3" />
             Live
@@ -51,7 +51,7 @@ export function LiveRoomCard({
           <span className="font-mono text-foreground dark:text-white">
             {formatCount(room.listenerCount)}
           </span>
-          in the room · {room.hostName}
+          here now · {room.hostName}
         </div>
       </div>
     </Link>

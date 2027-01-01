@@ -19,6 +19,7 @@ import { getListener } from "@/lib/music/listener";
 import { greeting, localTime, moodFor, type Mood } from "@/lib/music/moods";
 import { fillThinGenres, refreshMusic } from "@/lib/music/refresh";
 import { listPlaylists } from "@/lib/playlists/store";
+import { facesIn } from "@/lib/live/store";
 import { getLiveRooms } from "@/lib/rooms/queries";
 import type { Track } from "@/lib/tracks";
 
@@ -71,6 +72,7 @@ async function Feed({ userId, genres, region, mood, business }: { userId: string
   ]);
   const me = filled ? await listen() : first;
   const home = buildHome(me);
+  const faces = await facesIn(userId, rooms);
   after(async () => {
     await Promise.all([recordShown(userId, home.shown), refreshMusic(home.refresh)]);
   });
@@ -104,7 +106,7 @@ async function Feed({ userId, genres, region, mood, business }: { userId: string
       <Songs title="Throwbacks" subtitle="The ones you still know every word to" tracks={home.throwbacks} />
       <Songs title="Press play and leave it" subtitle="Long DJ sets in your sounds" tracks={home.sets} />
 
-      {rooms.length > 0 && <LiveNowRail rooms={rooms} />}
+      {rooms.length > 0 && <LiveNowRail rooms={rooms} faces={faces} />}
       {business && <BusinessPanel businessName={business.businessName} industry={business.industry} />}
     </div>
   );

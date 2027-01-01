@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { RoomInvite } from "@/components/live-room/invite-page";
 import { RoomExperience } from "@/components/rooms/room-experience";
 import { LikesProvider } from "@/components/likes/likes-provider";
 import {
   getRoomBySlug,
   getRoomPlayback,
   getRoomQueue,
-  isRoomMember,
 } from "@/lib/rooms/queries";
+import { whoIsHere } from "@/lib/live/store";
 import { getRoomViewer } from "@/lib/rooms/viewer";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { listLikedIds } from "@/lib/likes/store";
@@ -28,7 +29,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const room = await getRoomBySlug(slug);
-  return { title: room ? room.name : "Room" };
+  if (!room) return { title: "Room" };
+  if (room.ownerBusinessId || room.access === "private") return { title: room.name };
+  // What a shared link looks like in WhatsApp and the like.
+  const song = (await getRoomPlayback(room.id))?.track;
+  const description = song ? `“${song.title}” is on right now. Come listen with us on Tazama.` : "Come listen with us on Tazama.";
+  return { title: room.name, description, openGraph: { title: room.name, description, images: song?.thumbnailUrl ? [song.thumbnailUrl] : undefined } };
 }
 
 export default async function RoomPage({
@@ -41,24 +47,24 @@ export default async function RoomPage({
   const room = await getRoomBySlug(slug);
   if (!room) notFound();
 
-  const isBranch = !!room.ownerBusinessId;
-
   let viewer = await getRoomViewer();
+
+  // Listeners' rooms live in the dashboard. This address is the one people
+  // share, so someone without an account gets a look at what's on first.
+  if (!room.ownerBusinessId) {
+    if (viewer) redirect(`/dashboard/live/${room.slug}`);
+    if (room.access === "private") redirect("/login");
+    const [playback, here] = await Promise.all([getRoomPlayback(room.id), whoIsHere([room.id])]);
+    return <RoomInvite room={room} song={playback?.track ?? null} here={here.get(room.id)?.length ?? 0} />;
+  }
+
+  // A branch is "unlisted, but shareable by direct link," so guests get in too.
   let isGuest = false;
-  if (!viewer && isBranch) {
+  if (!viewer) {
     viewer = await getOrCreateGuestViewer();
     isGuest = true;
   }
-  if (!viewer) redirect("/login");
-
   const isHost = room.hostId === viewer.id;
-
-  // Private rooms are visible only to the host or invited members — except a
-  // branch, which is "unlisted, but shareable by direct link," not invite-only.
-  if (room.access === "private" && !isHost && !isBranch) {
-    const member = await isRoomMember(room.id, viewer.id);
-    if (!member) notFound();
-  }
 
   // Personal likes are attributed to the signed-in user (null for demo/anon
   // guests, in which case hearts stay hidden in the room).

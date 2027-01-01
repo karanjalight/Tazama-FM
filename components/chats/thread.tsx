@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, CassetteTape, Headphones, Loader2, LogOut, Play } from "lucide-react";
 import { toast } from "sonner";
 
-import { leaveGroupAction, listenTogetherAction, markReadAction, mixtapeAction, reactAction, sendMessageAction, unsendAction, uploadVoiceNoteAction } from "@/app/dashboard/chats/actions";
+import { leaveGroupAction, listenTogetherAction, mixtapeAction, reactAction, sendMessageAction, unsendAction, uploadVoiceNoteAction } from "@/app/dashboard/chats/actions";
 import { Equalizer } from "@/components/brand/equalizer";
 import { refreshCounts } from "@/components/notifications/notification-provider";
 import { usePlayer } from "@/components/player/player-provider";
@@ -20,6 +20,7 @@ import { mergeMessages } from "@/lib/chats/merge";
 import { useLiveThread } from "@/lib/chats/use-live-thread";
 import { readSong, toTrack } from "@/lib/social/song";
 import type { Person, Song } from "@/lib/social/types";
+import { quick } from "@/lib/quick";
 import { cn } from "@/lib/utils";
 import { ChatAvatar } from "./chat-avatar";
 import { Composer } from "./composer";
@@ -68,7 +69,7 @@ export function Thread({ chat, people, viewerId, first, blocked }: { chat: Conve
   React.useEffect(() => {
     const see = () => {
       if (document.visibilityState !== "visible") return;
-      void markReadAction(chat.id).then(() => { poke(); refreshCounts(); }, () => {});
+      void quick("read", chat.id).then(() => { poke(); refreshCounts(); }, () => {});
     };
     see();
     document.addEventListener("visibilitychange", see);
@@ -134,7 +135,7 @@ export function Thread({ chat, people, viewerId, first, blocked }: { chat: Conve
     stuck.current = true;
     setMessages((all) => mergeMessages(all, [res.message!]));
     poke();
-    toast.success("Your room is open.", { action: { label: "Go in", onClick: () => router.push(`/rooms/${res.slug}`) } });
+    toast.success("Your room is open.", { action: { label: "Go in", onClick: () => router.push(`/dashboard/live/${res.slug}`) } });
   });
 
   async function loadOlder() {

@@ -2,11 +2,11 @@ import { PlayButton } from "@/components/artists/play-button";
 import { TrackRow } from "@/components/artists/track-row";
 import { Cover } from "@/components/cover";
 import { MusicHeader } from "@/components/music-header";
-import type { Playlist } from "@/lib/artists";
+import type { editorialPlaylist } from "@/lib/music/artists";
 import { posterGradient } from "@/lib/poster-colors";
 
 /** An editorial playlist: header + playable track list. */
-export function PlaylistView({ playlist }: { playlist: Playlist }) {
+export function PlaylistView({ playlist }: { playlist: NonNullable<ReturnType<typeof editorialPlaylist>> }) {
   return (
     <div className="space-y-4">
       <MusicHeader

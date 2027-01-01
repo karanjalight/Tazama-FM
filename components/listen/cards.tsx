@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { Cover } from "@/components/cover";
 import { PlayButton } from "@/components/artists/play-button";
 import type { ArtistPick, Mix } from "@/lib/music/home";
@@ -27,13 +29,13 @@ export function MixCard({ mix }: { mix: Mix }) {
 
 export function ArtistCircle({ artist }: { artist: ArtistPick }) {
   return (
-    <div className="group w-34 shrink-0 rounded-xl p-2 text-center transition-colors hover:bg-card sm:w-44 sm:p-3">
+    <div className="group relative w-34 shrink-0 rounded-xl p-2 text-center transition-colors hover:bg-card sm:w-44 sm:p-3">
       <div className="relative">
         <Cover title={artist.name} src={artist.image ?? undefined} sizes="160px" className="rounded-full shadow-lift" />
-        <PlayButton tracks={artist.tracks} size="md" label={artist.name} className={PLAY} />
+        <PlayButton tracks={artist.tracks} size="md" label={artist.name} className={`z-10 ${PLAY}`} />
       </div>
-      <p className="mt-2.5 truncate text-sm font-semibold text-foreground">{artist.name}</p>
-      <p className="text-xs text-muted-foreground">{artist.tracks.length} songs</p>
+      <Link href={`/dashboard/artists/${artist.slug}`} prefetch={false} className="mt-2.5 block truncate text-sm font-semibold text-foreground after:absolute after:inset-0">{artist.name}</Link>
+      <p className="truncate text-xs text-muted-foreground">{artist.genre ?? "Artist"}</p>
     </div>
   );
 }

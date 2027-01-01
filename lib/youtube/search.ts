@@ -1,4 +1,6 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { genreQuery } from "@/lib/genres";
+import { noteRefusal, spend, type Need } from "@/lib/youtube/budget";
 
 /** A raw search hit mapped to the fields we persist. */
 export interface YouTubeTrack {
@@ -56,46 +58,66 @@ export interface SearchOptions {
   order?: "relevance" | "viewCount" | "date";
 }
 
+/** After this a saved answer is still shown, but a new one is fetched behind it. */
+const FRESH_MS = 3 * 86_400_000;
+
+const cacheKey = (query: string, order: string) =>
+  `${order === "relevance" ? "" : `${order}:`}${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`.slice(0, 200);
+
+/** A saved answer to this search, or null. Never calls YouTube. */
+export async function savedSearch(query: string, order = "relevance"): Promise<{ hits: YouTubeTrack[]; stale: boolean } | null> {
+  const { data } = (await createAdminClient()?.from("search_cache").select("hits, fetched_at").eq("query", cacheKey(query, order)).maybeSingle()) ?? {};
+  if (!data) return null;
+  return { hits: data.hits as YouTubeTrack[], stale: Date.now() - Date.parse(data.fetched_at as string) > FRESH_MS };
+}
+
 /**
- * Free-text YouTube music search (rooms: host/listener "add a track", and the
- * taste-aware suggestion engine). **SERVER ONLY**. Same embeddable constraints
- * as the genre seed so every hit is safe to play in a room.
+ * Free-text YouTube music search. **SERVER ONLY**. Answers are saved in
+ * `search_cache`, so each search costs quota once, whoever asks and from
+ * wherever (dashboard, rooms, business playlists, concierge). An old answer is
+ * used when today's quota has run out. Every hit is embeddable.
  */
-export async function searchTracks(
-  query: string,
-  max: number,
-  opts: SearchOptions = {},
-): Promise<YouTubeTrack[]> {
+export async function searchTracks(query: string, max: number, opts: SearchOptions = {}): Promise<YouTubeTrack[]> {
+  const order = opts.order ?? "relevance";
+  const saved = await savedSearch(query, order);
+  if (saved && !saved.stale) return saved.hits.slice(0, max);
+  try {
+    return (await refreshSearch(query, "waiting", order)).slice(0, max);
+  } catch (e) {
+    if (saved) return saved.hits.slice(0, max);
+    throw e;
+  }
+}
+
+/** Ask YouTube, whatever is saved, and save the answer. Costs 100 units. */
+export async function refreshSearch(query: string, need: Need, order = "relevance"): Promise<YouTubeTrack[]> {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) throw new Error("YOUTUBE_API_KEY is not configured.");
+  if (!(await spend(100, need))) throw new Error("YouTube search is resting until tomorrow.");
 
   const params = new URLSearchParams({
     key: apiKey,
     part: "snippet",
     q: query,
     type: "video",
-    order: opts.order ?? "relevance",
+    order,
     videoEmbeddable: "true",
     videoSyndicated: "true",
     videoCategoryId: "10", // Music
+    regionCode: "KE",
     safeSearch: "moderate",
-    maxResults: String(Math.min(Math.max(max, 1), 50)),
+    maxResults: "50", // the same price as one
   });
-
-  const res = await fetch(`${SEARCH_URL}?${params.toString()}`);
+  const res = await fetch(`${SEARCH_URL}?${params.toString()}`, { signal: AbortSignal.timeout(8000), cache: "no-store" });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(
-      `YouTube search failed (${res.status}): ${body.slice(0, 300)}`,
-    );
+    await noteRefusal(res.status, body);
+    throw new Error(`YouTube search failed (${res.status}): ${body.slice(0, 300)}`);
   }
-
-  const json = (await res.json()) as { items?: YouTubeSearchItem[] };
-  const items = json.items ?? [];
 
   const out: YouTubeTrack[] = [];
   const seen = new Set<string>();
-  for (const item of items) {
+  for (const item of ((await res.json()) as { items?: YouTubeSearchItem[] }).items ?? []) {
     const id = item.id?.videoId;
     const rawTitle = item.snippet?.title;
     if (!id || !rawTitle || seen.has(id)) continue;
@@ -103,11 +125,11 @@ export async function searchTracks(
     out.push({
       youtubeId: id,
       title: decodeEntities(rawTitle),
-      artist: item.snippet?.channelTitle
-        ? decodeEntities(item.snippet.channelTitle)
-        : null,
+      artist: item.snippet?.channelTitle ? decodeEntities(item.snippet.channelTitle) : null,
       thumbnailUrl: pickThumbnail(item.snippet),
     });
   }
+  const { error } = (await createAdminClient()?.from("search_cache").upsert({ query: cacheKey(query, order), hits: out, fetched_at: new Date().toISOString() })) ?? {};
+  if (error) console.error("saving a search failed", error.message);
   return out;
 }

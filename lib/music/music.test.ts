@@ -48,7 +48,7 @@ test("genres come from the artist first, then words, then YouTube topics", () =>
 
 const song = (id: string, tags: string[], artist = id, extra: Partial<Song> = {}): Song => ({
   track: { id, youtubeId: id, title: `Title ${id}`, artist, genre: tags[0] ?? "", thumbnailUrl: null, isPlayable: true, durationSeconds: 200 },
-  kind: "song", tags, artistKey: artist.toLowerCase(), reupload: false, channelId: null, publishedAt: NOW - 400 * DAY, views: 1_000_000, charts: {}, heat: 0, ...extra,
+  kind: "song", tags, artistKey: artist.toLowerCase(), reupload: false, channelId: null, ownUpload: false, publishedAt: NOW - 400 * DAY, views: 1_000_000, charts: {}, heat: 0, ...extra,
 });
 const sig = (s: Song, weight: number, daysAgo = 1): Signal => ({ youtubeId: s.track.youtubeId, artistKey: s.artistKey, tags: s.tags, weight, at: NOW - daysAgo * DAY });
 const ctx = (signals: Signal[], picked: string[] = [], over: Partial<RankContext> = {}): RankContext => ({

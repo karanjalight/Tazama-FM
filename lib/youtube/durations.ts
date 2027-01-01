@@ -1,3 +1,5 @@
+import { spend } from "@/lib/youtube/budget";
+
 const VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos";
 
 /** YouTube's `videos.list` caps `id` at 50 comma-separated ids per call. */
@@ -51,6 +53,7 @@ export async function fetchDurations(youtubeIds: string[]): Promise<Map<string, 
       part: "contentDetails",
       id: batch.join(","),
     });
+    if (!(await spend(1, "cheap"))) break;
     try {
       const res = await fetch(`${VIDEOS_URL}?${params.toString()}`);
       if (!res.ok) continue;

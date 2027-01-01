@@ -1,4 +1,5 @@
 /** Full details for videos, and the two cheap ways to find new ones. SERVER ONLY. */
+import { noteRefusal, spend, type Need } from "@/lib/youtube/budget";
 import { parseIsoDurationSeconds } from "@/lib/youtube/durations";
 
 const API = "https://www.googleapis.com/youtube/v3/";
@@ -34,13 +35,15 @@ interface Item {
   topicDetails?: { topicCategories?: string[] };
 }
 
-async function call(path: string, params: Record<string, string>): Promise<Item[] | null> {
+async function call(path: string, params: Record<string, string>, units = 1, need: Need = "cheap"): Promise<Item[] | null> {
   const key = process.env.YOUTUBE_API_KEY;
-  if (!key) return null;
+  if (!key || !(await spend(units, need))) return null;
   try {
     const res = await fetch(`${API}${path}?${new URLSearchParams({ key, ...params })}`, { signal: AbortSignal.timeout(8000), cache: "no-store" });
     if (!res.ok) {
-      console.warn(`[youtube] ${path} ${res.status}`, (await res.text().catch(() => "")).slice(0, 200));
+      const body = await res.text().catch(() => "");
+      console.warn(`[youtube] ${path} ${res.status}`, body.slice(0, 200));
+      await noteRefusal(res.status, body);
       return null;
     }
     return ((await res.json()) as { items?: Item[] }).items ?? [];
@@ -109,7 +112,7 @@ export async function fetchLatestUploads(channelId: string, max = 12): Promise<s
 }
 
 /** Ids of music videos for a search. Costs 100 units, so use sparingly. */
-export async function searchMusicIds(query: string, publishedAfter?: Date): Promise<string[]> {
+export async function searchMusicIds(query: string, need: Need, publishedAfter?: Date): Promise<string[]> {
   const items = (await call("search", {
     part: "id",
     q: query,
@@ -122,6 +125,6 @@ export async function searchMusicIds(query: string, publishedAfter?: Date): Prom
     safeSearch: "moderate",
     maxResults: "50",
     ...(publishedAfter ? { publishedAfter: publishedAfter.toISOString() } : {}),
-  })) as unknown as { id?: { videoId?: string } }[] | null;
+  }, 100, need)) as unknown as { id?: { videoId?: string } }[] | null;
   return (items ?? []).flatMap((i) => i.id?.videoId ?? []);
 }

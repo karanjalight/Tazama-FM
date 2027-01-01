@@ -10,6 +10,8 @@ export interface Song {
   /** Posted by a lyrics page or promo channel, with no artist we can name. */
   reupload: boolean;
   channelId: string | null;
+  /** The channel that posted it is the artist's own. */
+  ownUpload: boolean;
   publishedAt: number | null;
   views: number | null;
   /** Best chart position per region. */

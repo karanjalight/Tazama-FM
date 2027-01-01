@@ -17,6 +17,8 @@ export interface Track {
   /** Real seconds, from YouTube's `videos.list.contentDetails` — null for a
    * track cataloged before this column existed, until something re-touches it. */
   durationSeconds: number | null;
+  /** YouTube views, where we've looked them up. */
+  views?: number | null;
 }
 
 /** How many tracks we want cached per genre before we stop seeding. */

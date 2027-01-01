@@ -38,7 +38,7 @@ export function classify(title: string, seconds: number | null): Kind {
 
 /** "TrapMusicHDTV", "Best Lyrics": a channel that posts music, not an artist. */
 export function isUploader(name: string | null): boolean {
-  return !name || /\b(tv|records|recordings|lyrics?|playlists?|songs|hits|melod\w+|channel|studios?|productions?|radio|audiomack|entertainment|promo|media|videos?|mashups?|remixes|worldstar\w*|nostalgia|greatest|best of)\b|hdtv|lyrics|musichd/i.test(name);
+  return !name || /^(t-?series|trap ?(city|nation)|lofi girl|chillhop.*|ncs|nocopyrightsounds|proximity|mrsuicidesheep|speed records)$|\b(tv|records|recordings|lyrics?|playlists?|songs|hits|melod\w+|channel|studios?|productions?|radio|audiomack|entertainment|promo|media|videos?|mashups?|remixes|worldstar\w*|nostalgia|greatest|best of)\b|hdtv|lyrics|musichd/i.test(name);
 }
 
 /** One spelling per artist, for comparing: "Wizkid VEVO" and "wizkid" match. */

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { getPlaylist } from "@/lib/artists";
+import { editorialPlaylist } from "@/lib/music/artists";
+import { getCatalog } from "@/lib/music/catalog";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { getPlaylistForUser } from "@/lib/playlists/store";
 import { PlaylistView } from "@/components/playlists/playlist-view";
@@ -18,7 +19,7 @@ export async function generateMetadata({
     const mine = await getPlaylistForUser(profile.id, id);
     if (mine) return { title: mine.name };
   }
-  const editorial = await getPlaylist(id);
+  const editorial = editorialPlaylist(await getCatalog(), id);
   return { title: editorial ? editorial.title : "Playlist" };
 }
 
@@ -46,7 +47,7 @@ export default async function PlaylistPage({
     }
   }
 
-  const editorial = await getPlaylist(id);
+  const editorial = editorialPlaylist(await getCatalog(), id);
   if (!editorial) notFound();
   return <PlaylistView playlist={editorial} />;
 }

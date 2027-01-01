@@ -1,10 +1,14 @@
+"use client";
+
+import * as React from "react";
 import Image from "next/image";
+
 import { cn } from "@/lib/utils";
 import { coverSeed } from "@/lib/cover-seed";
 
 /**
  * Album cover. Renders a generated image when `src` is provided (hybrid imagery),
- * otherwise a deterministic black/white duotone SVG cover built from the title.
+ * otherwise (or when that image won't load) a deterministic black/white duotone SVG cover built from the title.
  */
 export function Cover({
   src,
@@ -19,6 +23,7 @@ export function Cover({
   sizes?: string;
   priority?: boolean;
 }) {
+  const [broken, setBroken] = React.useState<string | null>(null);
   return (
     <div
       className={cn(
@@ -26,13 +31,14 @@ export function Cover({
         className,
       )}
     >
-      {src ? (
+      {src && src !== broken ? (
         <Image
           src={src}
           alt={`${title} — cover art`}
           fill
           sizes={sizes}
           priority={priority}
+          onError={() => setBroken(src)}
           // YouTube's 4:3 stills carry black bars above and below the picture.
           className={cn("object-cover", /ytimg\.com\/.*\/(hq|sd)?default\.jpg/.test(src) && "scale-[1.36]")}
         />

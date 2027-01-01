@@ -6,7 +6,6 @@ import { Cover } from "@/components/cover";
 import { Equalizer } from "@/components/brand/equalizer";
 import { usePlayer } from "@/components/player/player-provider";
 import { LikeButton } from "@/components/likes/like-button";
-import { playCount } from "@/lib/play-count";
 import { cn, formatCount } from "@/lib/utils";
 import type { Track } from "@/lib/tracks";
 
@@ -84,7 +83,7 @@ export function TrackRow({
       </button>
 
       <span className="hidden text-right font-mono text-xs tabular-nums text-muted-foreground @lg:block">
-        {formatCount(playCount(track.youtubeId))}
+        {track.views ? formatCount(track.views) : null}
       </span>
 
       <LikeButton

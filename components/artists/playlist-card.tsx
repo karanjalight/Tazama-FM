@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 
 import { Cover } from "@/components/cover";
-import type { PlaylistMeta } from "@/lib/artists";
+import type { PlaylistMeta } from "@/lib/music/artists";
 
 /** A playlist tile that opens the playlist page (with a green play affordance). */
 export function PlaylistCard({ playlist }: { playlist: PlaylistMeta }) {

@@ -1,3 +1,5 @@
+import { spend } from "@/lib/youtube/budget";
+
 const VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos";
 
 interface YouTubeVideoItem {
@@ -12,7 +14,7 @@ interface YouTubeVideoItem {
  */
 export async function fetchVideoViewCount(youtubeId: string): Promise<number | null> {
   const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey || !youtubeId) return null;
+  if (!apiKey || !youtubeId || !(await spend(1, "cheap"))) return null;
 
   const params = new URLSearchParams({
     key: apiKey,

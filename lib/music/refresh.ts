@@ -4,11 +4,14 @@
  * more YouTube quota than a quiet one. SERVER ONLY, best effort.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
-import { genreCacheKey, genreLabel } from "@/lib/genres";
+import { FEATURED_GENRES, genreCacheKey, genreLabel } from "@/lib/genres";
 import { fetchLatestUploads, fetchMusicChart, fetchVideos, searchMusicIds, type VideoFacts } from "@/lib/youtube/videos";
-import { forgetCatalog, getCatalog } from "./catalog";
+import { searchTracks, type YouTubeTrack } from "@/lib/youtube/search";
+import { artistIndex, type Artist } from "./artist-index";
+import { getCatalog, reloadCatalog } from "./catalog";
+import { gatherStories } from "./stories";
 import { inferTags, isKnownArtist } from "./tags";
-import { artistKey, classify, tidyTrack } from "./tidy";
+import { classify, tidyTrack } from "./tidy";
 
 const HOUR = 3600;
 const DAY = 86_400_000;
@@ -111,16 +114,65 @@ async function releases(channelIds: string[]): Promise<boolean> {
   return added;
 }
 
-/** New songs in one of this listener's genres. Searches cost 100 units each. */
+/**
+ * New songs in one genre: this listener's own first, then any on the sign-up
+ * page, so a sound is already stocked when somebody picks it. A search costs
+ * 100 units, so they share the background part of the day's allowance.
+ */
 async function newInGenres(genres: string[]): Promise<boolean> {
-  for (const g of genres.slice(0, 5)) {
-    if (!(await claim(`genre:${g}`, 72 * HOUR))) continue;
-    // At most one search every 30 minutes across all of Tazama.
-    if (!(await claim("search", HOUR / 2))) return false;
-    const ids = await searchMusicIds(`${genreLabel(g)} new song official video`, new Date(Date.now() - 45 * DAY));
+  if (!(await claim("search", HOUR / 6))) return false;
+  const { songs } = await getCatalog();
+  const stock = new Map<string, number>();
+  for (const s of songs) for (const t of s.tags) stock.set(t, (stock.get(t) ?? 0) + 1);
+  const rest = FEATURED_GENRES.map((g) => g.value).sort((a, b) => (stock.get(a) ?? 0) - (stock.get(b) ?? 0));
+  const queue = [...new Set([...genres.slice(0, 6), ...rest])];
+  for (const g of queue) {
+    if (!(await claim(`genre:${g}`, 24 * HOUR))) continue;
+    // Thin genres need the classics as well as what came out this month.
+    const ids = (stock.get(g) ?? 0) < 60
+      ? await searchMusicIds(`best ${genreLabel(g)} songs official video`, "background")
+      : await searchMusicIds(`${genreLabel(g)} new song official video`, "background", new Date(Date.now() - 45 * DAY));
     return (await save((await fetchVideos(ids)).found, g)) > 0;
   }
   return false;
+}
+
+/** Keep songs somebody searched for, so next time they're already here. */
+export async function keepFound(hits: YouTubeTrack[]): Promise<void> {
+  try {
+    const { byId } = await getCatalog();
+    const fresh = hits.map((h) => h.youtubeId).filter((id) => !byId.has(id));
+    if (fresh.length && (await save((await fetchVideos(fresh)).found, undefined, false)) > 0) await reloadCatalog();
+  } catch (e) {
+    console.error("keeping found songs failed", e);
+  }
+}
+
+/** More of one artist, when their page is opened. True if anything was added. */
+export async function moreFrom(a: Artist): Promise<boolean> {
+  try {
+    if (!process.env.YOUTUBE_API_KEY || !(await claim(`more:${a.key}`, (a.songs.length < 15 ? 3 : 10) * 24 * HOUR))) return false;
+    const { byId } = await getCatalog();
+    // Their own channel lists its latest uploads for 1 unit; a search is 100.
+    const channel = a.songs.find((s) => s.channelId && s.ownUpload)?.channelId;
+    const latest = channel ? await fetchLatestUploads(channel, 50) : [];
+    const searched = a.songs.length < 15 ? (await searchTracks(`${a.name} official video`, 50).catch(() => [])).map((h) => h.youtubeId) : [];
+    const fresh = [...new Set([...latest, ...searched])].filter((id) => !byId.has(id));
+    if (!fresh.length || !(await save((await fetchVideos(fresh)).found))) return false;
+    await reloadCatalog();
+    return true;
+  } catch (e) {
+    console.error("more from an artist failed", e);
+    return false;
+  }
+}
+
+/** A few artists' stories, and more songs by whoever is being looked at. */
+export async function refreshArtists(keys: string[]): Promise<void> {
+  const { byKey } = artistIndex(await getCatalog());
+  const open = keys.length === 1 ? byKey.get(keys[0]) : undefined;
+  if (open) await moreFrom(open);
+  await gatherStories(keys).catch((e) => console.error("artist stories failed", e));
 }
 
 export interface RefreshFor {
@@ -133,7 +185,8 @@ export async function refreshMusic(who: RefreshFor): Promise<void> {
   try {
     if (!process.env.YOUTUBE_API_KEY) return;
     const changed = [await charts(), ...(await Promise.all([stats(), releases(who.channelIds), newInGenres(who.genres)]))];
-    if (changed.some(Boolean)) forgetCatalog();
+    if (changed.some(Boolean)) await reloadCatalog();
+    await gatherStories();
   } catch (e) {
     console.error("music refresh failed", e);
   }
@@ -150,16 +203,11 @@ export async function fillThinGenres(genres: string[]): Promise<boolean> {
   const filled = await Promise.all(
     thin.slice(0, 3).map(async (g) => {
       if (!(await claim(`fill:${g}`, 7 * 24 * HOUR))) return 0;
-      const ids = await searchMusicIds(`best ${genreLabel(g)} songs official video`);
+      const ids = await searchMusicIds(`best ${genreLabel(g)} songs official video`, "waiting");
       return save((await fetchVideos(ids)).found, g);
     }),
   );
   if (!filled.some(Boolean)) return false;
-  forgetCatalog();
+  await reloadCatalog();
   return true;
-}
-
-/** The artist's own channel, not a label's or a lyrics page. */
-export function ownChannel(channel: string | null, artist: string): boolean {
-  return artistKey(channel) === artist;
 }

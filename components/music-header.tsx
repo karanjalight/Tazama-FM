@@ -12,6 +12,7 @@ export function MusicHeader({
   title,
   detail,
   actions,
+  round,
 }: {
   /** CSS background: a gradient, or a cover image. */
   background: string;
@@ -20,6 +21,8 @@ export function MusicHeader({
   title: React.ReactNode;
   detail?: React.ReactNode;
   actions?: React.ReactNode;
+  /** The art is a circle, so its shadow must be too. */
+  round?: boolean;
 }) {
   return (
     <header className="relative isolate -mx-4 -mt-4 overflow-hidden px-4 pt-8 sm:-mx-6 sm:px-6 md:-mt-18 md:pt-22 lg:-mx-8 lg:px-8">
@@ -29,7 +32,7 @@ export function MusicHeader({
         <div className="absolute inset-x-0 bottom-0 h-28 bg-linear-to-t from-background to-transparent" />
       </div>
       <div className="flex flex-col gap-6 sm:flex-row sm:items-end">
-        <div className="w-48 shrink-0 shadow-[0_12px_48px_rgb(0_0_0/0.5)] sm:w-56">{art}</div>
+        <div className={cn("w-48 shrink-0 shadow-[0_12px_48px_rgb(0_0_0/0.5)] sm:w-56", round && "rounded-full")}>{art}</div>
         <div className="min-w-0 flex-1 text-white">
           <p className="text-sm font-semibold">{kind}</p>
           <div className="mt-2 text-4xl leading-[1.05] font-extrabold tracking-tight text-balance break-words sm:text-6xl">{title}</div>

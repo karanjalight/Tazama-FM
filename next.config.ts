@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "img.youtube.com" },
       { protocol: "https", hostname: "images.pexels.com" },
       { protocol: "https", hostname: "cdn.sanity.io" },
+      // Artist portraits.
+      { protocol: "https", hostname: "**.wikimedia.org" },
     ],
   },
 };

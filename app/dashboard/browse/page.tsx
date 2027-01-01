@@ -73,7 +73,6 @@ export default async function BrowsePage() {
                 key={g.value}
                 value={g.value}
                 label={g.label}
-                cover={g.cover}
               />
             ))}
           </div>

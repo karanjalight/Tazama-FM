@@ -4,8 +4,10 @@ import { genreLabel } from "@/lib/genres";
 import type { Track } from "@/lib/tracks";
 import type { Catalog } from "./catalog";
 import type { Listener } from "./listener";
-import { DISCOVER, FOR_YOU, hotness, pick, popularity, rank, type Weights } from "./rank";
-import { CHART_REGIONS, ownChannel, type RefreshFor } from "./refresh";
+import { DISCOVER, FOR_YOU, hotness, noise, pick, popularity, rank, type Weights } from "./rank";
+import { artistIndex } from "./artist-index";
+import { toCard, type ArtistCardData } from "./artists";
+import { CHART_REGIONS, type RefreshFor } from "./refresh";
 import { isKnownArtist } from "./tags";
 import type { Song } from "./types";
 
@@ -18,7 +20,7 @@ export interface ChartEntry {
 }
 export interface Chart { id: string; label: string; entries: ChartEntry[] }
 export interface Mix { id: string; title: string; subtitle: string; tracks: Track[] }
-export interface ArtistPick { name: string; image: string | null; tracks: Track[] }
+export interface ArtistPick extends ArtistCardData { tracks: Track[] }
 export interface Row { id: string; title: string; subtitle?: string; tracks: Track[] }
 
 export interface Home {
@@ -87,8 +89,21 @@ export function buildHome(me: Listener): Home {
   };
   const likes = (s: Song) => s.tags.some((g) => (me.taste.genres.get(g) ?? 0) > 0.15) || (me.taste.artists.get(s.artistKey) ?? 0) > 0.2;
 
-  const lead = take(songs, 30, FOR_YOU, "lead");
-  const discover = take(songs.filter((s) => !me.taste.heard.has(s.track.youtubeId)), 20, DISCOVER, "discover", 1);
+  /**
+   * What they chose at sign-up is the base of every list: at least two songs in
+   * five come from those genres, shared out evenly, however their habits drift.
+   */
+  const based = (from: Song[], n: number, weights: Weights, salt: string, perArtist: number) => {
+    const picks = me.picked.slice(0, 8);
+    const each = picks.length ? Math.ceil((n * 0.4) / picks.length) : 0;
+    const base = picks.map((g) => take(from.filter((s) => s.tags.slice(0, 2).includes(g)), each, weights, salt + g, perArtist));
+    const turns = Array.from({ length: each }, (_, i) => base.flatMap((list) => list[i] ?? [])).flat().slice(0, Math.ceil(n * 0.4));
+    const rest = take(from, n - turns.length, weights, salt, perArtist);
+    return Array.from({ length: Math.max(turns.length, rest.length) }, (_, i) => [turns[i], ...rest.slice(Math.floor(i * 1.5), Math.floor((i + 1) * 1.5))]).flat().filter((s): s is Song => !!s).slice(0, n);
+  };
+
+  const lead = based(songs, 30, FOR_YOU, "lead", 2);
+  const discover = based(songs.filter((s) => !me.taste.heard.has(s.track.youtubeId)), 20, DISCOVER, "discover", 1);
 
   const recent = songs.filter((s) => s.publishedAt !== null && me.now - s.publishedAt < 90 * DAY);
   const tasteful = recent.filter(likes);
@@ -107,36 +122,31 @@ export function buildHome(me: Listener): Home {
 
   // Mixes may share songs with the rows above: they're whole playlists.
   const mixes: Mix[] = [];
-  const genres = [...me.taste.genres].filter(([, v]) => v > 0.2).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  for (const [g] of genres) {
+  const genres = [...me.taste.genres].filter(([, v]) => v > 0.2).sort((a, b) => b[1] - a[1]);
+  const sounds = [...new Set([...me.picked.slice(0, 6), ...genres.map(([g]) => g)])].slice(0, 10);
+  for (const g of sounds) {
     const from = songs.filter((s) => s.tags.slice(0, 2).includes(g));
     if (from.length < 8) continue;
     const list = pick(rank(from, { ...me, seed: me.seed + g }), 30, 3, 0);
-    mixes.push({ id: g, title: `${genreLabel(g)} Mix`, subtitle: names(list), tracks: tracks(list) });
+    mixes.push({ id: g, title: `${genreLabel(g)} Mix`, subtitle: me.picked.includes(g) ? `You picked it: ${names(list, 2)}` : names(list), tracks: tracks(list) });
   }
 
-  const byArtist = new Map<string, Song[]>();
-  for (const s of songs) if (s.artistKey && !s.reupload) byArtist.set(s.artistKey, [...(byArtist.get(s.artistKey) ?? []), s]);
-  const artists = [...byArtist]
-    .map(([key, list]) => {
-      const fit = Math.max(...list.map((s) => me.taste.genres.get(s.tags[0] ?? "") ?? 0));
-      const views = Math.max(...list.map(popularity));
-      return { key, list, score: (me.taste.artists.get(key) ?? 0) * 2 + fit + views * 0.6 + Math.min(list.length, 6) * 0.08 };
+  const artists = artistIndex(me.catalog).list
+    .map((a) => {
+      const fit = Math.max(0, ...a.tags.map((t, i) => (me.taste.genres.get(t) ?? 0) / (1 + i * 0.4)));
+      return { a, score: (me.taste.artists.get(a.key) ?? 0) * 2 + fit + popularity(a.songs[0]) * 0.6 + Math.min(a.songs.length, 6) * 0.08 + noise(me.seed + a.key) * 0.5 };
     })
-    .filter((a) => a.list.length >= 2 && a.score > 0.3)
-    .sort((a, b) => b.score - a.score)
+    .filter(({ a, score }) => a.songs.length >= 2 && score > 0.5)
+    .sort((x, y) => y.score - x.score)
     .slice(0, 14)
-    .map(({ list }) => {
-      const top = [...list].sort((a, b) => popularity(b) + hotness(b, me.region, me.now) - popularity(a) - hotness(a, me.region, me.now));
-      return { name: top[0].track.artist ?? "", image: top[0].track.thumbnailUrl, tracks: tracks(top) };
-    });
+    .map(({ a }) => ({ ...toCard(a), tracks: tracks(a.songs.slice(0, 20)) }));
 
   const old = songs.filter((s) => s.publishedAt !== null && me.now - s.publishedAt > 8 * 365 * DAY && likes(s));
   const throwbacks = take(old, 16, { ...FOR_YOU, hot: 0, popular: 0.8, fresh: 0, familiar: 0 }, "old");
   const sets = take(all.filter((s) => s.kind === "mix" && likes(s)), 12, FOR_YOU, "sets");
 
   const channels = all
-    .filter((s) => s.channelId && (me.taste.artists.get(s.artistKey) ?? 0) > 0.15 && ownChannel(s.track.artist, s.artistKey))
+    .filter((s) => s.channelId && (me.taste.artists.get(s.artistKey) ?? 0) > 0.15 && s.ownUpload)
     .sort((a, b) => (me.taste.artists.get(b.artistKey) ?? 0) - (me.taste.artists.get(a.artistKey) ?? 0));
 
   return {
@@ -151,7 +161,7 @@ export function buildHome(me: Listener): Home {
     sets: sets.length >= 4 ? tracks(sets) : [],
     // Roughly what's visible before anyone swipes.
     shown: [lead.slice(0, 5), discover.slice(0, 8), releases.slice(0, 6)].flat().map((s) => s.track.youtubeId),
-    refresh: { genres: genres.map(([g]) => g), channelIds: [...new Set(channels.map((s) => s.channelId!))] },
+    refresh: { genres: sounds, channelIds: [...new Set(channels.map((s) => s.channelId!))] },
   };
 }
 

@@ -6,21 +6,25 @@ import { TrackCard, TrackCardSkeleton } from "@/components/dashboard/track-card"
 import { TRACKS_PER_GENRE, type Track } from "@/lib/tracks";
 
 /**
- * Client side of the genre page's read-through cache. Paints the server-cached
+ * Client side of the genre page's read-through cache. Paints the server's
  * tracks immediately, then tops the genre up via /api/tracks/seed (which seeds
  * from YouTube server-side) when it's under-filled. YouTube is never called here.
  */
 export function GenreTracks({
   genre,
   initial,
+  offer,
 }: {
   genre: string;
   initial: Track[];
+  /** Songs to show first before "Show more". */
+  offer: number;
 }) {
   const [tracks, setTracks] = React.useState<Track[]>(initial);
   const [loading, setLoading] = React.useState(
     initial.length < TRACKS_PER_GENRE,
   );
+  const [shown, setShown] = React.useState(offer);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -68,14 +72,21 @@ export function GenreTracks({
   }
 
   return (
+    <div className="space-y-6">
     <div className="-mx-2 grid grid-cols-2 gap-y-2 sm:-mx-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
       {loading && tracks.length === 0
         ? Array.from({ length: 12 }).map((_, i) => (
             <TrackCardSkeleton key={i} fill />
           ))
-        : tracks.map((track) => (
+        : tracks.slice(0, shown).map((track) => (
             <TrackCard key={track.id} track={track} queue={tracks} fill />
           ))}
+    </div>
+    {tracks.length > shown && (
+      <button type="button" onClick={() => setShown(shown + offer)} className="mx-auto block h-11 rounded-full bg-foreground/8 px-6 text-sm font-bold text-foreground transition-colors hover:bg-foreground/15">
+        Show more songs
+      </button>
+    )}
     </div>
   );
 }

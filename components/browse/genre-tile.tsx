@@ -1,24 +1,28 @@
+import Image from "next/image";
 import Link from "next/link";
 
-import { Cover } from "@/components/cover";
-import { posterGradient } from "@/lib/poster-colors";
+import { genrePhoto } from "@/lib/genre-photos";
+import { cn } from "@/lib/utils";
 
-/** A browse category: a colour of its own, with a tilted cover tucked in the corner. */
-export function GenreTile({ value, label, cover }: { value: string; label: string; cover?: string | null }) {
+/** A genre as a photograph with its name over it. */
+export function GenreTile({ value, label, note, className }: { value: string; label: string; note?: string; className?: string }) {
   return (
-    <Link
-      href={`/dashboard/browse/${value}`}
-      aria-label={`Browse ${label}`}
-      className="group relative block aspect-16/9 overflow-hidden rounded-xl text-white"
-      style={{ background: posterGradient(value) }}
-    >
-      <span className="absolute top-3 left-3.5 max-w-[70%] text-lg leading-tight font-bold text-balance sm:text-xl">{label}</span>
-      <Cover
-        title={label}
-        src={cover ?? undefined}
-        sizes="120px"
-        className="absolute -right-[6%] -bottom-[10%] w-[42%] rotate-[24deg] rounded-md shadow-lift transition-transform duration-300 group-hover:scale-105"
-      />
+    <Link href={`/dashboard/browse/${value}`} className={cn("group relative isolate block aspect-4/3 overflow-hidden rounded-xl bg-neutral-800 text-white", className)}>
+      <GenrePhoto value={value} className="transition-transform duration-500 group-hover:scale-106" />
+      <span className="absolute inset-x-3.5 bottom-3">
+        <span className="block text-lg leading-tight font-extrabold tracking-tight text-balance sm:text-xl">{label}</span>
+        {note && <span className="mt-0.5 block text-xs font-medium text-white/85">{note}</span>}
+      </span>
     </Link>
+  );
+}
+
+/** The photo and the shade that keeps white lettering readable on it. */
+export function GenrePhoto({ value, className, sizes = "(max-width: 640px) 50vw, 280px" }: { value: string; className?: string; sizes?: string }) {
+  return (
+    <span aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
+      <Image src={genrePhoto(value)} alt="" fill sizes={sizes} className={cn("object-cover", className)} />
+      <span className="absolute inset-0 bg-linear-to-t from-black/85 via-black/25 to-black/5" />
+    </span>
   );
 }

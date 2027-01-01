@@ -22,6 +22,9 @@ export interface Taste {
   loved: string[];
 }
 
+/** The least a genre chosen at sign-up is ever liked. */
+const PICKED_FLOOR = 0.55;
+
 /** What a listener did becomes what they like. Old habits fade (half in 30 days). */
 export function buildTaste(
   signals: Signal[],
@@ -35,8 +38,7 @@ export function buildTaste(
   const heard = new Map<string, number>();
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
 
-  // The genres chosen at sign-up count like a few good listens each, so they
-  // lead for a new listener and give way once there is real listening.
+  // The genres chosen at sign-up count like a few good listens each.
   for (const g of picked) add(genres, g, 4);
 
   for (const s of signals) {
@@ -44,12 +46,19 @@ export function buildTaste(
     const w = s.weight * fade;
     s.tags.forEach((g, i) => add(genres, g, (w * 1) / (i + 1)));
     if (s.artistKey) add(artists, s.artistKey, w);
+    if (!s.youtubeId) continue; // following an artist, not playing a song
     add(songs, s.youtubeId, w);
     heard.set(s.youtubeId, Math.max(heard.get(s.youtubeId) ?? 0, s.at));
   }
 
   const top = Math.max(1, ...genres.values());
   const scaled = new Map([...genres].map(([g, v]) => [g, Math.max(-1, Math.sign(v) * Math.sqrt(Math.abs(v) / top))]));
+  // They stay the base for good: new habits are added on top, they don't push
+  // these out. Only songs in that genre being skipped again and again does.
+  for (const g of picked) {
+    const v = scaled.get(g) ?? 0;
+    if (v >= 0) scaled.set(g, Math.max(v, PICKED_FLOOR));
+  }
   const families = new Map<string, number>();
   for (const [g, v] of scaled) {
     const f = familyOf(g);

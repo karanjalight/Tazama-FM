@@ -60,13 +60,16 @@ export default async function DashboardPage() {
 }
 
 async function Feed({ userId, genres, region, mood, business }: { userId: string; genres: string[]; region: string; mood: Mood; business?: BusinessInfo }) {
-  await Promise.race([fillThinGenres(genres), new Promise((done) => setTimeout(done, 3000))]);
-  const [me, rooms, playlists] = await Promise.all([
-    // A new seed each time is what makes every visit different.
-    getListener(userId, genres, { region, seed: crypto.randomUUID(), mood: mood.genres }),
+  // A new seed each time is what makes every visit different.
+  const seed = crypto.randomUUID();
+  const listen = () => getListener(userId, genres, { region, seed, mood: mood.genres });
+  const [first, rooms, playlists, filled] = await Promise.all([
+    listen(),
     getLiveRooms(12),
     listPlaylists(userId),
+    Promise.race([fillThinGenres(genres), new Promise<false>((done) => setTimeout(() => done(false), 3000))]),
   ]);
+  const me = filled ? await listen() : first;
   const home = buildHome(me);
   after(async () => {
     await Promise.all([recordShown(userId, home.shown), refreshMusic(home.refresh)]);

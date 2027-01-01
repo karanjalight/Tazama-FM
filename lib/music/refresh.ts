@@ -143,8 +143,8 @@ export async function refreshMusic(who: RefreshFor): Promise<void> {
  * Someone picked a sound we barely have: fetch it now, while they wait a
  * moment, rather than greet them with somebody else's music.
  */
-export async function fillThinGenres(genres: string[]): Promise<void> {
-  if (!process.env.YOUTUBE_API_KEY) return;
+export async function fillThinGenres(genres: string[]): Promise<boolean> {
+  if (!process.env.YOUTUBE_API_KEY) return false;
   const { songs } = await getCatalog();
   const thin = genres.map(genreCacheKey).filter((g) => songs.filter((s) => s.kind === "song" && s.tags.includes(g)).length < THIN);
   const filled = await Promise.all(
@@ -154,7 +154,9 @@ export async function fillThinGenres(genres: string[]): Promise<void> {
       return save((await fetchVideos(ids)).found, g);
     }),
   );
-  if (filled.some(Boolean)) forgetCatalog();
+  if (!filled.some(Boolean)) return false;
+  forgetCatalog();
+  return true;
 }
 
 /** The artist's own channel, not a label's or a lyrics page. */

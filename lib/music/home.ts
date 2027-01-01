@@ -67,7 +67,7 @@ export function buildCharts(catalog: Catalog, region: string, now = Date.now()):
   const hot = pick(heat, 20, 2, 0.02);
   if (hot.length) out.push({ id: "tazama", label: out.length ? "On Tazama" : "Right now", entries: hot.map((s) => ({ track: s.track, move: null })) });
 
-  for (const r of ["NG", "TZ", "ZA", "US"]) {
+  for (const r of ["KE", "NG", "TZ", "ZA", "US"]) {
     const list = catalog.charts.get(r);
     if (r !== region && list && list.length >= 10) out.push(chart(r, COUNTRY[r], list));
   }

@@ -13,7 +13,7 @@ export function Ranking({ ranked, range, friends }: { ranked: Ranked[]; range: "
   const pill = (on: boolean) => cn(on ? SOLID : SOFT, "h-8 px-3.5");
   const podium = ranked.length >= 3 ? [ranked[1], ranked[0], ranked[2]] : [];
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link scroll={false} href={href("week", friends)} aria-current={range === "week" || undefined} className={pill(range === "week")}>This week</Link>
         <Link scroll={false} href={href("all", friends)} aria-current={range === "all" || undefined} className={pill(range === "all")}>All time</Link>

@@ -10,5 +10,5 @@ export const metadata: Metadata = { title: "Activity" };
 export default async function ActivityPage() {
   const viewer = await getCurrentProfile();
   if (!viewer) redirect("/login");
-  return <div className="mx-auto max-w-xl"><h1 className="mb-4 text-3xl font-extrabold tracking-tight">Activity</h1><ActivityList items={await getActivity(viewer.id)} /></div>;
+  return <div><h1 className="mb-4 text-3xl font-extrabold tracking-tight">Activity</h1><ActivityList items={await getActivity(viewer.id)} /></div>;
 }

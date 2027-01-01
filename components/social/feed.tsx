@@ -58,7 +58,7 @@ export function Feed({ first, daily, people, stories }: { first: FeedPage; daily
   between.reverse().forEach(([at, node]) => list.splice(Math.min(at, list.length), 0, node));
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="@container space-y-4 sm:space-y-6">
       <div className="flex items-center gap-3 rounded-2xl bg-card p-3">
         <Avatar person={me} link className="size-11" dot={false} />
         <button type="button" onClick={() => setPosting("track")} className="h-11 min-w-0 flex-1 truncate rounded-full bg-foreground/8 px-4 text-left text-sm text-muted-foreground transition-colors hover:bg-foreground/12">What’s on repeat, {me.name.split(" ")[0]}?</button>
@@ -71,8 +71,10 @@ export function Feed({ first, daily, people, stories }: { first: FeedPage; daily
         {([["all", "For you"], ["following", "Following"]] as const).map(([s, label]) => <button key={s} type="button" role="tab" aria-selected={scope === s} onClick={() => choose(s)} className={cn(scope === s ? SOLID : SOFT, "h-8 px-3.5")}>{label}</button>)}
       </div>
 
-      {scope === "all" && daily && <PostCard post={daily} />}
-      {list}
+      <div className="grid grid-flow-dense grid-cols-[minmax(0,1fr)] gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+        {scope === "all" && daily && <PostCard post={daily} />}
+        {list}
+      </div>
       {page && !posts.length && (
         <div className="rounded-2xl border border-dashed border-foreground/20 px-6 py-12 text-center">
           <ImagePlus className="mx-auto size-8 text-muted-foreground" />
@@ -102,7 +104,7 @@ function More({ onSeen }: { onSeen: () => void }) {
 
 function Meet({ people }: { people: Person[] }) {
   return (
-    <section aria-label="People with your taste">
+    <section aria-label="People with your taste" className="col-span-full min-w-0">
       <div className="mb-3 flex items-baseline justify-between"><h2 className="text-lg font-bold">People with your taste</h2><Link href="/dashboard/people?tab=discover" className="text-sm font-semibold text-muted-foreground hover:text-foreground">See all</Link></div>
       <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">{people.slice(0, 10).map((p) => <PersonCard key={p.id} person={p} className="w-44 shrink-0" />)}</div>
     </section>
@@ -115,9 +117,9 @@ function Heard({ stories }: { stories: Story[] }) {
   if (plays.length < 2) return null;
   const songs = plays.map((s) => s.songs[0]);
   return (
-    <section aria-label="Heard around Tazama" className="rounded-2xl bg-card p-4">
+    <section aria-label="Heard around Tazama" className="col-span-full rounded-2xl bg-card p-4">
       <h2 className="text-lg font-bold">Heard around Tazama</h2>
-      <ul className="-mx-2 mt-1">
+      <ul className="-mx-2 mt-1 grid-cols-2 gap-x-6 @2xl:grid">
         {plays.map((s) => (
           <li key={s.person.id} className="flex items-center gap-1 pl-2">
             <Avatar person={s.person} link className="size-9" />

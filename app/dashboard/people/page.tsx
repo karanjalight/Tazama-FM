@@ -32,8 +32,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   after(() => refreshPeople([profile.id, ...people.map((p) => p.id), ...stories.map((s) => s.person.id)]));
   return (
     <div className="@container">
-      <div className="flex justify-center gap-10">
-        <div className="w-full max-w-xl min-w-0 space-y-4">
+      <div className="flex gap-8">
+        <div className="min-w-0 flex-1 space-y-4">
           <PeopleHeader tab="feed" />
           <Stories stories={stories} />
           <Feed first={feed} daily={daily} people={people} stories={stories} />

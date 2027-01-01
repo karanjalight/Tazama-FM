@@ -45,7 +45,7 @@ export function Studio({ me, natural, custom }: { me: Person; natural: Character
   });
 
   return (
-    <div className="@container mx-auto max-w-5xl pb-8">
+    <div className="@container pb-8">
       <h1 className="text-3xl font-extrabold tracking-tight">Your character</h1>
       <p className="mt-1 text-muted-foreground">Your music picked the look. You get the last word.</p>
       <div className="mt-6 grid gap-6 @3xl:grid-cols-[22rem_1fr]">

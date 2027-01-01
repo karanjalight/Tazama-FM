@@ -12,5 +12,5 @@ export default async function PostPage({ params }: { params: Promise<{ postId: s
   if (!viewer) redirect("/login");
   const [post] = await getPosts(viewer.id, [(await params).postId]);
   if (!post) notFound();
-  return <div className="mx-auto max-w-xl"><SinglePost post={post} /></div>;
+  return <div className="@container"><SinglePost post={post} /></div>;
 }

@@ -44,7 +44,7 @@ export function PostCard({ post, queue, full, onGone }: { post: Post; queue?: So
   }
 
   return (
-    <article className="border-b border-border pb-5 sm:overflow-hidden sm:rounded-2xl sm:border sm:bg-card sm:pb-4">
+    <article className={cn("flex min-w-0 flex-col border-b border-border pb-5 sm:overflow-hidden sm:rounded-2xl sm:border sm:bg-card sm:pb-4", full && "@3xl:grid @3xl:grid-cols-2 @3xl:grid-rows-[auto_auto_auto_1fr] @3xl:pb-0")}>
       <header className="flex items-center gap-3 py-3 sm:px-4">
         {post.by ? <Avatar person={post.by} link className="size-11" /> : <span className="grid size-11 place-items-center rounded-full bg-brand-strong"><Swords className="size-5 text-white" /></span>}
         <div className="min-w-0 flex-1 text-sm">
@@ -68,7 +68,7 @@ export function PostCard({ post, queue, full, onGone }: { post: Post; queue?: So
         </Menu.Root>
       </header>
 
-      <div className="relative -mx-4 touch-manipulation overflow-hidden select-none sm:mx-0" onDoubleClick={love}>
+      <div className={cn("relative -mx-4 grid grow touch-manipulation overflow-hidden bg-black select-none sm:mx-0", full && "@3xl:col-start-1 @3xl:row-[1/-1]")} onDoubleClick={love}>
         {post.kind === "track" && <TrackBody song={post.tracks[0]} queue={queue} />}
         {post.kind === "battle" && <Battle post={post} />}
         {post.kind === "character" && post.card && <CharacterBody card={post.card} />}
@@ -86,7 +86,7 @@ export function PostCard({ post, queue, full, onGone }: { post: Post; queue?: So
         {post.caption && <p className="break-words whitespace-pre-line"><b className="mr-1.5 font-semibold">{post.by?.name.split(" ")[0]}</b>{post.caption}</p>}
         {!full && comments > 0 && <button type="button" onClick={() => setPane("comments")} className="text-muted-foreground hover:text-foreground">{comments === 1 ? "View 1 comment" : `View all ${comments} comments`}</button>}
       </div>
-      {full && <div className="mt-3 border-t border-border px-1 pt-4 sm:px-4"><Comments postId={post.id} onCount={setComments} /></div>}
+      {full && <div className="mt-3 border-t border-border px-1 pt-4 sm:px-4 @3xl:pb-4"><Comments postId={post.id} onCount={setComments} /></div>}
 
       {pane === "comments" && <Pane title="Comments" className="h-[80svh] sm:h-[70svh] sm:max-w-lg" onClose={() => setPane(null)}><Comments postId={post.id} onCount={setComments} scroll /></Pane>}
       {pane === "share" && <SharePane postId={post.id} onClose={() => setPane(null)} />}
@@ -111,7 +111,7 @@ function SaveSong({ song }: { song: Song }) {
 function TrackBody({ song, queue }: { song: Song; queue?: Song[] }) {
   const { playing } = useSong(song);
   return (
-    <div className="relative isolate flex aspect-square flex-col items-center justify-center gap-[6%] overflow-hidden bg-black p-[8%] text-white">
+    <div className="relative isolate flex aspect-square w-full flex-col items-center justify-center gap-[6%] self-center overflow-hidden bg-black p-[8%] text-white">
       <div aria-hidden="true" className="absolute inset-0 -z-10 scale-125 opacity-65 blur-2xl"><Cover title={song.title} src={song.thumbnailUrl} sizes="200px" className="size-full rounded-none" /></div>
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-b from-black/10 to-black/75" />
       <Cover title={song.title} src={song.thumbnailUrl} sizes="(max-width: 640px) 70vw, 400px" className={cn("w-[68%] rounded-xl shadow-2xl transition-transform duration-500", playing && "scale-[1.03]")} />
@@ -144,17 +144,17 @@ function Battle({ post }: { post: Post }) {
   }
 
   return (
-    <div className="relative">
-      <div className="grid grid-cols-2 gap-0.5">
+    <div className="relative flex w-full flex-col">
+      <div className="grid grow grid-cols-2 gap-0.5">
         {([0, 1] as const).map((i) => {
           const song = post.tracks[i];
           return (
-            <div key={i} className="relative isolate flex aspect-[3/4] flex-col justify-end overflow-hidden bg-black text-white">
+            <div key={i} className="relative isolate grid min-w-0 items-end overflow-hidden bg-black text-white before:col-start-1 before:row-start-1 before:pt-[133%]">
               <Cover title={song.title} src={song.thumbnailUrl} sizes="(max-width: 640px) 50vw, 300px" className={cn("absolute inset-0 -z-20 aspect-auto size-full rounded-none transition duration-500 [&_img]:scale-[1.4]", mine !== null && mine !== i && "opacity-55 grayscale")} />
               <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black via-black/35 to-transparent" />
               {mine !== null && <div aria-hidden="true" className={cn("absolute inset-x-0 bottom-0 -z-10 transition-[height] duration-700", mine === i ? "bg-brand/55" : "bg-white/15")} style={{ height: `${share(i)}%` }} />}
               <SongButton song={song} queue={post.tracks} className={cn("absolute top-3", i ? "right-3" : "left-3")} />
-              <div className="p-3 sm:p-4">
+              <div className="col-start-1 row-start-1 min-w-0 p-3 sm:p-4">
                 {mine !== null && <p className="text-4xl font-extrabold tabular-nums sm:text-5xl">{share(i)}%</p>}
                 <p className="line-clamp-2 text-base leading-tight font-bold sm:text-lg">{song.title}</p>
                 <p className="truncate text-sm text-white/75">{song.artist}</p>
@@ -175,7 +175,7 @@ function Battle({ post }: { post: Post }) {
 function CharacterBody({ card }: { card: NonNullable<Post["card"]> }) {
   const tone = TONES[card.character.look.color];
   return (
-    <div className="@container" style={{ background: tone.back, color: tone.deep }}>
+    <div className="@container grid items-center" style={{ background: tone.back, color: tone.deep }}>
       <div className="grid items-center gap-x-4 @md:grid-cols-2">
         <CharacterArt look={card.character.look} dancing className="mx-auto w-3/4 @md:w-full" />
         <div className="px-6 pb-7 @md:py-6 @md:pl-0">

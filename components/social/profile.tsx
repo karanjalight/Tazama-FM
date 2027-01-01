@@ -54,7 +54,7 @@ export function Profile({ person, first, listening, badges }: { person: Person; 
   }
 
   return (
-    <div className="@container mx-auto max-w-5xl">
+    <div className="@container">
       <section className="overflow-hidden rounded-3xl" style={{ background: tone.back, color: tone.deep }}>
         <div className="grid items-center @2xl:grid-cols-[minmax(0,20rem)_1fr]">
           <CharacterArt look={person.character.look} dancing={person.last?.live} label={`${person.name}’s character`} className="mx-auto w-64 @2xl:w-full" />
@@ -62,13 +62,13 @@ export function Profile({ person, first, listening, badges }: { person: Person; 
             <p className="text-sm font-semibold">@{person.handle}{person.followsYou && " · follows you"}</p>
             <h1 className="text-4xl leading-none font-extrabold tracking-tight text-balance @2xl:text-5xl">{person.name}</h1>
             <p className="mt-2 text-lg leading-tight font-bold">{person.character.title}</p>
-            {person.bio && <p className="mt-2 max-w-prose text-sm break-words whitespace-pre-line">{person.bio}</p>}
+            {person.bio && <p className="mt-2 text-sm break-words whitespace-pre-line">{person.bio}</p>}
             <div className="mt-4 flex gap-6 text-sm">
               <span><b className="block text-xl tabular-nums">{formatCompactCount(person.posts)}</b>{person.posts === 1 ? "post" : "posts"}</span>
               <button type="button" className="text-left hover:underline" onClick={() => setList("followers")}><b className="block text-xl tabular-nums">{formatCompactCount(followers)}</b>{followers === 1 ? "follower" : "followers"}</button>
               <button type="button" className="text-left hover:underline" onClick={() => setList("following")}><b className="block text-xl tabular-nums">{formatCompactCount(person.following)}</b>following</button>
             </div>
-            <div className="mt-4 max-w-sm">
+            <div className="mt-4">
               <p className="text-sm font-bold">Level {level}</p>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-current/15"><div className="h-full rounded-full bg-current" style={{ width: `${(into / need) * 100}%` }} /></div>
             </div>

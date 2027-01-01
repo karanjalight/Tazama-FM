@@ -22,7 +22,7 @@ export function Discover({ people }: { people: Person[] }) {
   const shown = searching ? (found?.people ?? []) : people;
   return (
     <div className="space-y-6">
-      <label className="relative block max-w-xl">
+      <label className="relative block">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find people by name or @handle" aria-label="Find people" className="h-12 w-full rounded-full bg-card pr-4 pl-12 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-foreground" />
       </label>

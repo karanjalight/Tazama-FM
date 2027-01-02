@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 
-import { premiumGuard } from "@/lib/premium";
+import { getCurrentProfile } from "@/lib/auth/profile";
+import { takePrompt } from "@/lib/premium";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveTrack } from "@/lib/youtube/resolve";
 import { createPlaylist } from "@/lib/playlists/store";
 
 /**
- * AI concierge chat. **SERVER ONLY.** Guarded by premium, then talks to Groq's
+ * AI concierge chat. **SERVER ONLY.** Needs a subscription or a free prompt, then talks to Groq's
  * free, OpenAI-compatible API with a single `suggest_tracks` tool used purely as
  * structured output: when the model recommends music it calls the tool, we
  * resolve those picks to playable YouTube videos, and return BOTH the prose and
@@ -19,6 +20,7 @@ import { createPlaylist } from "@/lib/playlists/store";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const CHAT_MODEL = "openai/gpt-oss-120b";
 const MAX_CONTEXT_MESSAGES = 20;
+const MAX_MESSAGE_LENGTH = 4000;
 // Room for a long, well-arced playlist (15–25 tracks each with a reason) in JSON.
 const MAX_TOKENS = 4096;
 
@@ -148,7 +150,7 @@ function parseMessages(value: unknown): ClientMessage[] {
     ) {
       out.push({
         role: (m as ClientMessage).role,
-        content: (m as ClientMessage).content,
+        content: (m as ClientMessage).content.slice(0, MAX_MESSAGE_LENGTH),
       });
     }
   }
@@ -156,10 +158,10 @@ function parseMessages(value: unknown): ClientMessage[] {
 }
 
 export async function POST(request: Request) {
-  // 1. Premium gate — before any model or YouTube call.
-  const gate = await premiumGuard();
-  if (gate instanceof NextResponse) return gate;
-  const { userId } = gate;
+  // 1. Who's asking.
+  const profile = await getCurrentProfile();
+  if (!profile) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const userId = profile.id;
 
   // 2. Parse the request.
   let body: { threadId?: unknown; messages?: unknown };
@@ -182,6 +184,11 @@ export async function POST(request: Request) {
   if (!apiKey) {
     return NextResponse.json({ error: "ai_not_configured" }, { status: 503 });
   }
+
+  // A subscription or a free prompt, before any model or YouTube call.
+  const prompt = await takePrompt(userId);
+  if (!prompt) return NextResponse.json({ error: "premium_required" }, { status: 402 });
+  let freeLeft = prompt.freeLeft;
 
   // 3. Resolve or create the thread, and persist the user turn (service role;
   //    ownership enforced by user_id). Persistence is best-effort: a transient
@@ -313,6 +320,7 @@ export async function POST(request: Request) {
     if (!text && suggestion?.intro) text = suggestion.intro.trim();
   } catch (err) {
     console.error("chat route: model turn failed", err);
+    freeLeft = await prompt.refund();
     text = "Sorry — I hit a snag putting that together. Mind trying again?";
     tracks = [];
   }
@@ -336,6 +344,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     threadId,
+    freeLeft,
     message: { role: "assistant", text, tracks, playlist: savedPlaylist },
   });
 }

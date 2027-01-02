@@ -14,6 +14,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { usePremium } from "@/components/premium/premium-gate";
+import { AI_FREE_PROMPTS, AI_PREMIUM_KES } from "@/lib/billing/ai";
 import { cn } from "@/lib/utils";
 import { TrackCard } from "./track-card";
 import type { ChatMessage, ChatThreadSummary } from "./types";
@@ -28,12 +29,15 @@ const SUGGESTIONS = [
 export function ChatExperience({
   firstName,
   roomId,
+  initialFreeLeft,
   initialThreads,
   initialThreadId,
   initialMessages,
 }: {
   firstName: string;
   roomId: string | null;
+  /** Free prompts to go. Subscribers don't use them. */
+  initialFreeLeft: number;
   initialThreads: ChatThreadSummary[];
   initialThreadId: string | null;
   initialMessages: ChatMessage[];
@@ -43,6 +47,7 @@ export function ChatExperience({
   const [activeThreadId, setActiveThreadId] = useState(initialThreadId);
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
+  const [freeLeft, setFreeLeft] = useState(initialFreeLeft);
   const [sending, setSending] = useState(false);
   const [loadingThread, setLoadingThread] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -82,6 +87,7 @@ export function ChatExperience({
   async function send(textArg?: string) {
     const text = (textArg ?? input).trim();
     if (!text || sending) return;
+    if (!active && freeLeft === 0) return openUpgrade();
 
     const next: ChatMessage[] = [...messages, { role: "user", text }];
     setMessages(next);
@@ -99,7 +105,13 @@ export function ChatExperience({
         }),
       });
 
-      if (handlePaywall(res)) return; // 402 → upgrade sheet opened
+      if (handlePaywall(res)) {
+        // 402: the upgrade sheet is open. Keep what they typed for afterwards.
+        setFreeLeft(0);
+        setMessages(messages);
+        setInput(text);
+        return;
+      }
 
       if (!res.ok) {
         const errBody = (await res.json().catch(() => null)) as {
@@ -116,8 +128,10 @@ export function ChatExperience({
 
       const data = (await res.json()) as {
         threadId?: string | null;
+        freeLeft?: number | null;
         message?: ChatMessage;
       };
+      if (typeof data.freeLeft === "number") setFreeLeft(data.freeLeft);
       setMessages((m) => [
         ...m,
         {
@@ -253,15 +267,6 @@ export function ChatExperience({
                 Describe a mood, a moment, or an artist. I’ll line up tracks you
                 can {roomId ? "drop straight into the room." : "play right away."}
               </p>
-              {!active && (
-                <button
-                  type="button"
-                  onClick={openUpgrade}
-                  className="mt-4 rounded-full bg-brand/10 px-3 py-1.5 text-xs font-medium text-brand transition hover:bg-brand/15"
-                >
-                  Concierge is a premium feature — unlock it
-                </button>
-              )}
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (
                   <button
@@ -350,6 +355,22 @@ export function ChatExperience({
 
         {/* Composer */}
         <div className="border-t border-border p-3">
+          {!active && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 pb-2.5 text-sm text-muted-foreground">
+              <span>
+                {freeLeft === 0
+                  ? `You’ve used your ${AI_FREE_PROMPTS} free prompts. Keep going for Ksh ${AI_PREMIUM_KES} a month.`
+                  : freeLeft === AI_FREE_PROMPTS
+                    ? `Your first ${AI_FREE_PROMPTS} prompts are free`
+                    : `${freeLeft} free ${freeLeft === 1 ? "prompt" : "prompts"} left`}
+              </span>
+              {freeLeft === 0 ? (
+                <Button variant="brand" size="sm" onClick={openUpgrade}>Subscribe</Button>
+              ) : (
+                <button type="button" onClick={openUpgrade} className="font-semibold text-foreground hover:underline">Go unlimited</button>
+              )}
+            </div>
+          )}
           <div className="flex items-end gap-2 rounded-2xl border border-border bg-background px-3 py-2 focus-within:border-foreground/30">
             <textarea
               value={input}

@@ -22,7 +22,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { AI_PREMIUM_KES } from "@/lib/billing/ai";
+import { AI_FREE_PROMPTS, AI_PREMIUM_KES } from "@/lib/billing/ai";
 
 const PREMIUM_PRICE = AI_PREMIUM_KES;
 
@@ -180,7 +180,7 @@ function UpgradeSheet({
               Unlock your music concierge
             </SheetTitle>
             <SheetDescription className="text-sm text-muted-foreground">
-              Chat for recommendations, get taste-matched tracks you can play in
+              Your {AI_FREE_PROMPTS} free prompts are a taste. With a subscription you can chat for recommendations as much as you like, get taste-matched tracks you can play in
               the room instantly, and save the playlists it builds.
             </SheetDescription>
           </SheetHeader>

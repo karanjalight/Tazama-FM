@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ChatExperience } from "@/components/chat/chat-experience";
 import { PremiumGate } from "@/components/premium/premium-gate";
 import { firstName, getCurrentProfile } from "@/lib/auth/profile";
-import { requirePremium } from "@/lib/premium";
+import { freePromptsLeft, requirePremium } from "@/lib/premium";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ChatMessage,
@@ -46,8 +46,9 @@ export default async function ChatPage({
   const { roomId } = await searchParams;
   const supabase = await createClient();
 
-  const [active, threadsRes] = await Promise.all([
+  const [active, freeLeft, threadsRes] = await Promise.all([
     requirePremium(profile.id),
+    freePromptsLeft(profile.id),
     supabase
       .from("chat_threads")
       .select("id, title, created_at")
@@ -77,6 +78,7 @@ export default async function ChatPage({
     <PremiumGate initialActive={active}>
       <ChatExperience
         firstName={firstName(profile.fullName)}
+        initialFreeLeft={freeLeft}
         roomId={typeof roomId === "string" ? roomId : null}
         initialThreads={threads}
         initialThreadId={initialThreadId}

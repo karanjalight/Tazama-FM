@@ -8,9 +8,7 @@
  * `user_id -> auth.users`. It's granted by the Paystack webhook
  * (`/api/billing/webhook`, product:"ai" branch) via `activatePremium`.
  */
-import { NextResponse } from "next/server";
-
-import { getCurrentProfile } from "@/lib/auth/profile";
+import { AI_FREE_PROMPTS } from "@/lib/billing/ai";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PREMIUM_DAYS = 30;
@@ -64,30 +62,34 @@ export async function activatePremium(
   return !error;
 }
 
-/**
- * Route guard for every AI endpoint. Resolves the signed-in user and checks
- * premium BEFORE any Claude/YouTube work. Returns the userId on success, or a
- * ready-to-return NextResponse (401 when signed out, 402 when not premium):
- *
- *   const gate = await premiumGuard();
- *   if (gate instanceof NextResponse) return gate;
- *   const { userId } = gate;
- */
-export async function premiumGuard(): Promise<
-  { userId: string } | NextResponse
-> {
-  let profile;
-  try {
-    profile = await getCurrentProfile();
-  } catch (err) {
-    console.error("premiumGuard: failed to resolve session", err);
-    return NextResponse.json({ error: "session_unavailable" }, { status: 503 });
-  }
-  if (!profile) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-  if (!(await requirePremium(profile.id))) {
-    return NextResponse.json({ error: "premium_required" }, { status: 402 });
-  }
-  return { userId: profile.id };
+/** Free prompts someone still has. Only matters without a subscription. */
+export async function freePromptsLeft(userId: string): Promise<number> {
+  const admin = createAdminClient();
+  if (!admin || !userId) return 0;
+  const { data, error } = await admin.from("premium_access").select("free_used").eq("user_id", userId).maybeSingle();
+  return error ? 0 : Math.max(0, AI_FREE_PROMPTS - ((data?.free_used as number | undefined) ?? 0));
+}
+
+/** What one prompt runs on. `freeLeft` is null for subscribers, who aren't counted. */
+export interface Prompt {
+  freeLeft: number | null;
+  /** Give a free prompt back when it got no answer. */
+  refund: () => Promise<number | null>;
+}
+
+/** Take a prompt: subscribers always can, everyone else has a few free ones. Null means it's time to subscribe. */
+export async function takePrompt(userId: string): Promise<Prompt | null> {
+  if (await requirePremium(userId)) return { freeLeft: null, refund: async () => null };
+  const admin = createAdminClient();
+  if (!admin) return null;
+  const { data, error } = await admin.rpc("concierge_spend", { p_user: userId, p_limit: AI_FREE_PROMPTS });
+  if (error) console.error("counting a free prompt failed", error.message);
+  if (typeof data !== "number") return null;
+  return {
+    freeLeft: data,
+    refund: async () => {
+      const { error } = await admin.rpc("concierge_refund", { p_user: userId });
+      return error ? data : data + 1;
+    },
+  };
 }

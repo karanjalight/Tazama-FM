@@ -5,3 +5,5 @@
  */
 export const AI_PRODUCT = "ai";
 export const AI_PREMIUM_KES = 80;
+/** Prompts anyone can send before the concierge asks for a subscription. */
+export const AI_FREE_PROMPTS = 5;

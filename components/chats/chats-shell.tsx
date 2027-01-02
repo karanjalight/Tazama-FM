@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, Search, SquarePen } from "lucide-react";
 
+import { useAwayFromRoom } from "@/components/live-room/live-bar";
 import { refreshCounts } from "@/components/notifications/notification-provider";
 import { NotificationPermissionPrompt } from "@/components/notifications/notification-permission-prompt";
 import { Avatar } from "@/components/social/avatar";
@@ -30,6 +31,8 @@ export function ChatsShell({ chats: first, viewerId, children }: { chats: Conver
 
   // Opening or leaving a chat changes what's unread.
   const before = React.useRef(openId);
+  // The way back to a live room makes the player card taller on phones.
+  const away = useAwayFromRoom() !== null;
   React.useEffect(() => {
     if (before.current === openId) return;
     before.current = openId;
@@ -52,7 +55,7 @@ export function ChatsShell({ chats: first, viewerId, children }: { chats: Conver
 
   return (
     // Phones: less the header, now-playing bar and bottom nav. Wider: the panel, less its top bar.
-    <div className="flex h-[calc(100svh-12.5rem)] md:h-[calc(100svh-10rem)]">
+    <div className={cn("flex md:h-[calc(100svh-10rem)]", away ? "h-[calc(100svh-15.25rem)]" : "h-[calc(100svh-12.5rem)]")}>
       <div className={cn("w-full flex-col border-border md:flex md:w-80 md:shrink-0 md:border-r lg:w-92", openId ? "hidden" : "flex")}>
         <div className="flex items-center gap-1 px-4 pt-4">
           <Link href="/dashboard/people" aria-label="Back to People" className="-ml-2 grid size-9 place-items-center rounded-full hover:bg-foreground/8 md:hidden"><ChevronLeft className="size-6" /></Link>

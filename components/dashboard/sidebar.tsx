@@ -6,6 +6,7 @@ import { Heart, Library, Plus } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
 import { Cover } from "@/components/cover";
+import { useLive } from "@/components/live-room/live-provider";
 import { useActivityCount, useChatsUnreadCount } from "@/components/notifications/notification-provider";
 import { genreLabel } from "@/lib/genres";
 import type { PlaylistSummary } from "@/lib/playlists/types";
@@ -20,6 +21,7 @@ const ELSEWHERE = new Set(["/dashboard/library", "/dashboard/playlists", "/dashb
 /** Desktop: places to go on top, the listener's own music underneath. */
 export function Sidebar({ likedCount, playlists, genres }: { likedCount: number; playlists: PlaylistSummary[]; genres: string[] }) {
   const pathname = usePathname() ?? "";
+  const { live } = useLive();
   const badges: Record<string, number> = { "/dashboard/chats": useChatsUnreadCount(), "/dashboard/people": useActivityCount() };
 
   return (
@@ -45,6 +47,7 @@ export function Sidebar({ likedCount, playlists, genres }: { likedCount: number;
               >
                 <Icon className="size-5" strokeWidth={active ? 2.6 : 2} />
                 <span className="flex-1">{item.label}</span>
+                {item.href === "/dashboard/live" && live?.status === "in" && <span role="img" aria-label="You’re live" className="mr-1.5 size-2 rounded-full bg-brand" />}
                 {badge > 0 && (
                   <span aria-label={`${badge} new`} className="grid min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11px] leading-5 font-semibold text-white">
                     {badge > 9 ? "9+" : badge}

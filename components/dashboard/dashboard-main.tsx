@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
+import { LivePill, useAwayFromRoom } from "@/components/live-room/live-bar";
 import { usePlayer } from "@/components/player/player-provider";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +43,7 @@ export function DashboardMain({ actions, children }: { actions: React.ReactNode;
           scrolled && "bg-background/90 backdrop-blur-xl",
         )}>
         <TopBarStart hideSearch={pathname === "/dashboard/search"} />
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        <div className="flex shrink-0 items-center gap-2"><LivePill />{actions}</div>
       </div>
       <main className={cn(isApp ? "p-0" : "px-4 pt-4 pb-44 sm:px-6 md:pt-2 md:pb-12 lg:px-8")}>{children}</main>
     </div>
@@ -51,7 +52,8 @@ export function DashboardMain({ actions, children }: { actions: React.ReactNode;
 
 function TopBarStart({ hideSearch }: { hideSearch: boolean }) {
   const router = useRouter();
-  const arrow = "grid size-9 place-items-center rounded-full bg-muted text-foreground transition-colors hover:bg-foreground/15";
+  const away = useAwayFromRoom() !== null;
+  const arrow = "grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground transition-colors hover:bg-foreground/15";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <button type="button" aria-label="Back" onClick={() => router.back()} className={arrow}>
@@ -63,7 +65,8 @@ function TopBarStart({ hideSearch }: { hideSearch: boolean }) {
       {!hideSearch && (
         <form
           role="search"
-          className="relative ml-1 w-full max-w-96"
+          // The way back to a live room needs the space on a narrow screen; Search is in the sidebar too.
+          className={cn("relative ml-1 w-full max-w-96", away && "max-lg:hidden")}
           onSubmit={(e) => {
             e.preventDefault();
             const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();

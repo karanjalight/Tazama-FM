@@ -1,5 +1,6 @@
 "use client";
 
+import { useLikes } from "@/components/likes/likes-provider";
 import { usePlayer } from "@/components/player/player-provider";
 import { PlayPauseIcon } from "@/components/player/controls";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ export function PlayButton({
   className?: string;
 }) {
   const { currentTrack, isPlaying, play, togglePlay } = usePlayer();
+  const { isDisliked } = useLikes();
 
   const inThis = currentTrack
     ? tracks.some((t) => t.id === currentTrack.id)
@@ -32,7 +34,7 @@ export function PlayButton({
   function handleClick() {
     if (disabled) return;
     if (inThis) togglePlay();
-    else play(tracks[0], tracks);
+    else play(tracks.find((t) => !isDisliked(t.youtubeId)) ?? tracks[0], tracks);
   }
 
   return (

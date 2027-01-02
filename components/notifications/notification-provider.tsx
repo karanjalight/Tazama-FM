@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { createClient } from "@/lib/supabase/client";
@@ -62,6 +62,8 @@ export function NotificationProvider({
 }) {
   const player = usePlayer();
   const pathname = usePathname() ?? "";
+  // Never a full page load: that would stop the music and take them out of their room.
+  const router = useRouter();
   const playerRef = React.useRef(player);
   React.useEffect(() => {
     playerRef.current = player;
@@ -174,7 +176,7 @@ export function NotificationProvider({
           action: {
             label: "Open",
             onClick: () => {
-              window.location.href = `/dashboard/chats/${row.conversation_id}`;
+              router.push(`/dashboard/chats/${row.conversation_id}`);
             },
           },
         });
@@ -187,7 +189,7 @@ export function NotificationProvider({
         );
       }
     },
-    [pathname, notifyBrowser],
+    [pathname, notifyBrowser, router],
   );
 
   const handleIncoming = React.useCallback(
@@ -241,12 +243,12 @@ export function NotificationProvider({
     async function checkPending() {
       if (document.visibilityState !== "visible") return;
       const pending = await quick("pendingVoice").catch(() => []);
-      surfacePending(pending);
+      surfacePending(pending, router.push);
     }
     void checkPending();
     document.addEventListener("visibilitychange", checkPending);
     return () => document.removeEventListener("visibilitychange", checkPending);
-  }, []);
+  }, [router]);
 
   React.useEffect(() => {
     return () => {
@@ -259,7 +261,7 @@ export function NotificationProvider({
 
 const surfacedToastsRef = new Set<string>();
 
-function surfacePending(pending: PendingVoiceNote[]): void {
+function surfacePending(pending: PendingVoiceNote[], open: (url: string) => void): void {
   for (const note of pending) {
     if (surfacedToastsRef.has(note.messageId)) continue;
     surfacedToastsRef.add(note.messageId);
@@ -267,7 +269,7 @@ function surfacePending(pending: PendingVoiceNote[]): void {
       action: {
         label: "Open",
         onClick: () => {
-          window.location.href = `/dashboard/chats/${note.conversationId}`;
+          open(`/dashboard/chats/${note.conversationId}`);
         },
       },
     });

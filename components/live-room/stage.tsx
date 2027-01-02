@@ -6,6 +6,7 @@ import { AudioLines, Headphones, Loader2, Play, SkipForward, User } from "lucide
 
 import { Cover } from "@/components/cover";
 import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { PlayPauseIcon } from "@/components/player/controls";
 import { formatTime } from "@/components/player/format";
 import { usePlayer } from "@/components/player/player-provider";
@@ -45,7 +46,7 @@ export function Stage({ live, people, onPerson }: { live: LiveState; people: Map
           <h2 className="mt-0.5 line-clamp-2 text-lg max-md:[@media(max-height:740px)]:line-clamp-1 max-md:[@media(max-height:740px)]:text-base leading-tight font-bold text-balance @4xl:mt-2 @4xl:text-4xl @4xl:leading-[1.1] @4xl:font-extrabold @4xl:tracking-tight">{song?.title ?? "One moment"}</h2>
           <p className="mt-0.5 truncate text-sm text-white/75 @4xl:mt-2 @4xl:text-lg">{song?.artist}</p>
         </div>
-        {song && <LikeButton tone="onDark" size="md" track={{ videoId: song.youtubeId, title: song.title, artist: song.artist, thumbnailUrl: song.thumbnailUrl }} className="-mt-1 -mr-1.5 shrink-0 self-start" />}
+        {song && <span className="-mr-2.5 flex shrink-0 items-start self-start"><LikeButton tone="onDark" size="md" track={{ videoId: song.youtubeId, title: song.title, artist: song.artist, thumbnailUrl: song.thumbnailUrl }} className="-mt-1 shrink-0" /><SongMenu song={song} tone="onDark" className="-mt-1" /></span>}
       </div>
 
       <div className="px-4 pt-3 max-md:[@media(max-height:740px)]:pt-2 @4xl:px-7 @4xl:pt-5">

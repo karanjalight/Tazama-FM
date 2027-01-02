@@ -17,7 +17,7 @@ import { CreateRoomButton } from "@/components/dashboard/create-room-button";
 import { DarkByDefault } from "@/components/dark-by-default";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { listLikedIds } from "@/lib/likes/store";
+import { listDislikedIds, listLikedIds } from "@/lib/likes/store";
 import { getPlanForAccount } from "@/lib/billing/subscription";
 import { listPlaylists } from "@/lib/playlists/store";
 import { getOrigin } from "@/lib/origin";
@@ -32,10 +32,11 @@ export default async function DashboardLayout({
   if (!profile.onboardingComplete) redirect("/onboarding");
 
   // The plan and origin are for the "Create a room" wizard (plan gating + share URLs).
-  const [currentPlan, origin, likedIds, playlists] = await Promise.all([
+  const [currentPlan, origin, likedIds, dislikedIds, playlists] = await Promise.all([
     getPlanForAccount(profile.id),
     getOrigin(),
     listLikedIds(profile.id),
+    listDislikedIds(profile.id),
     listPlaylists(profile.id),
   ]);
 
@@ -59,7 +60,7 @@ export default async function DashboardLayout({
   );
 
   return (
-    <LikesProvider initialLikedIds={likedIds}>
+    <LikesProvider initialLikedIds={likedIds} initialDislikedIds={dislikedIds}>
     <PlayerProvider>
       <NotificationProvider viewerId={profile.id}>
       <LiveProvider>

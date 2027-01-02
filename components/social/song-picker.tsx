@@ -3,13 +3,14 @@
 import * as React from "react";
 import { Loader2, Search } from "lucide-react";
 
+import { SongMenu } from "@/components/likes/song-menu";
 import { Cover } from "@/components/cover";
 import { readSong } from "@/lib/social/song";
 import type { Song } from "@/lib/social/types";
 import { Pane } from "./pane";
 
-/** One song in a list. */
-export function SongLine({ song, note, children, onPick }: { song: Song; note?: string; children?: React.ReactNode; onPick?: () => void }) {
+/** One song in a list. With `menu`, its three dots are at the end. */
+export function SongLine({ song, note, children, onPick, menu }: { song: Song; note?: string; children?: React.ReactNode; onPick?: () => void; menu?: boolean }) {
   const inside = (
     <>
       <Cover title={song.title} src={song.thumbnailUrl} sizes="44px" className="size-11 shrink-0 rounded-md" />
@@ -21,7 +22,9 @@ export function SongLine({ song, note, children, onPick }: { song: Song; note?: 
     </>
   );
   const box = "flex w-full items-center gap-3 rounded-lg p-2 text-left";
-  return onPick ? <button type="button" onClick={onPick} className={`${box} transition-colors hover:bg-foreground/6`}>{inside}</button> : <div className={box}>{inside}</div>;
+  const line = onPick ? <button type="button" onClick={onPick} className={`${box} transition-colors hover:bg-foreground/6`}>{inside}</button> : <div className={box}>{inside}</div>;
+  if (!menu) return line;
+  return <div className="flex items-center pr-1"><div className="min-w-0 flex-1">{line}</div><SongMenu song={song} /></div>;
 }
 
 /** Songs for what's typed: yours first, then everything on Tazama, then YouTube if asked. */

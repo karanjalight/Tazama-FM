@@ -123,7 +123,7 @@ function Heard({ stories }: { stories: Story[] }) {
         {plays.map((s) => (
           <li key={s.person.id} className="flex items-center gap-1 pl-2">
             <Avatar person={s.person} link className="size-9" />
-            <div className="min-w-0 flex-1"><SongLine song={s.songs[0]} note={s.person.name.split(" ")[0]}><SongButton song={s.songs[0]} queue={songs} className="size-9 shadow-none" /></SongLine></div>
+            <div className="min-w-0 flex-1"><SongLine menu song={s.songs[0]} note={s.person.name.split(" ")[0]}><SongButton song={s.songs[0]} queue={songs} className="size-9 shadow-none" /></SongLine></div>
           </li>
         ))}
       </ul>

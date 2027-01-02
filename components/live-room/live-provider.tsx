@@ -51,6 +51,20 @@ export function useLive(): LiveValue {
   return v;
 }
 
+// The full-screen player is drawn by the player, outside this provider, and its song menu needs the room too.
+let shared: LiveValue | null = null;
+const watchers = new Set<() => void>();
+const share = (v: LiveValue | null) => {
+  shared = v;
+  watchers.forEach((w) => w());
+};
+const watch = (w: () => void) => {
+  watchers.add(w);
+  return () => void watchers.delete(w);
+};
+/** The same from anywhere on the page, or null where there are no live rooms. */
+export const useLiveIfAny = () => React.useSyncExternalStore(watch, () => shared, () => null);
+
 type Patch = { id: number; change: (s: LiveState) => LiveState };
 let count = 0;
 
@@ -364,7 +378,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const request = React.useCallback(async (song: Song) => {
     const res = await post({ do: "request", id: crypto.randomUUID(), track: song });
     toast(!res ? "No connection right now. Try again in a moment."
-      : res.answer === "ok" ? `“${song.title}” is lined up.`
+      : res.answer === "ok" ? `“${song.title}” is lined up in ${now.current?.room.name ?? "the room"}.`
       : res.answer === "already" ? "Someone beat you to it, so we added your vote."
       : res.answer === "many" ? "You have 10 songs lined up. Let a few play first."
       : "That didn’t go through.");
@@ -387,5 +401,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     () => ({ live, messages, synced, held, blocked, online, floats, enter, leave, listen, goSolo, say, resend, request, vote, act, react, position }),
     [live, messages, synced, held, blocked, online, floats, enter, leave, listen, goSolo, say, resend, request, vote, act, react, position],
   );
+  React.useEffect(() => share(value), [value]);
+  React.useEffect(() => () => share(null), []);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

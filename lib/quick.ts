@@ -19,8 +19,7 @@ export interface Quick {
   sharePlayed: typeof chats.trackSharePlayedAction;
   read: typeof chats.markReadAction;
   played: typeof social.logPlayAction;
-  like: typeof likes.likeTrack;
-  unlike: typeof likes.unlikeTrack;
+  mark: typeof likes.markTrack;
   follow: typeof people.followAction;
   seen: typeof people.seeActivityAction;
 }

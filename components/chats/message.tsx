@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { CircleAlert, CornerUpLeft, Headphones, SmilePlus, Trash2 } from "lucide-react";
 
+import { SongMenu } from "@/components/likes/song-menu";
 import { Cover } from "@/components/cover";
 import { Avatar } from "@/components/social/avatar";
 import { SongButton } from "@/components/social/buttons";
@@ -49,7 +50,7 @@ export function Message({ m, mine, viewerId, by, showName, last, playVoice, song
           onClick={(e) => { if (canAct && !(e.target as HTMLElement).closest("a,button") && matchMedia("(hover: none)").matches) onOpen(!open); }}
         >
           {m.replyTo && <button type="button" onClick={() => document.getElementById(`m-${m.replyTo!.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} className={cn("mb-1 block max-w-full rounded-2xl border-l-3 border-foreground/40 bg-foreground/6 px-3 py-1.5 text-left text-xs text-muted-foreground", mine && "ml-auto")}><b className="block font-semibold text-foreground">{quoted(m.replyTo.senderId)}</b><span className="line-clamp-2">{m.replyTo.text}</span></button>}
-          {m.story && <div className={cn("mb-1 w-64 max-w-full rounded-2xl bg-foreground/6 p-1", mine && "ml-auto")}><p className="px-2 pt-1 text-xs text-muted-foreground">{mine ? "You replied to a song they played" : "Replied to a song you played"}</p><SongLine song={m.story}><SongButton song={m.story} className="size-9 shadow-none" /></SongLine></div>}
+          {m.story && <div className={cn("mb-1 w-64 max-w-full rounded-2xl bg-foreground/6 p-1", mine && "ml-auto")}><p className="px-2 pt-1 text-xs text-muted-foreground">{mine ? "You replied to a song they played" : "Replied to a song you played"}</p><SongLine menu song={m.story}><SongButton song={m.story} className="size-9 shadow-none" /></SongLine></div>}
           {m.deleted ? <p className="rounded-3xl border border-border px-4 py-2 text-sm text-muted-foreground italic">Message unsent</p>
             : m.kind === "track" && m.track ? <TrackBubble m={m} song={m.track} mine={mine} queue={songs} />
             : m.kind === "voice" ? <div className="w-64 max-w-full"><VoiceMessage message={m} isOwn={mine} autoPlay={playVoice} /></div>
@@ -78,6 +79,7 @@ function TrackBubble({ m, song, mine, queue }: { m: ChatMessage; song: Song; min
         <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm leading-tight font-bold">{song.title}</p><p className="mt-0.5 truncate text-xs text-white/70">{song.artist}</p></div>
         {/* Whoever shared it earns points when someone plays it. */}
         <span onClickCapture={() => { if (!mine && !m.status) void quick("sharePlayed", m.id).catch(() => {}); }}><SongButton song={song} queue={queue} className="size-11" /></span>
+        <SongMenu song={song} tone="onDark" className="-mr-2 -ml-1.5" />
       </div>
     </div>
   );

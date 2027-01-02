@@ -4,6 +4,7 @@ import { Play } from "lucide-react";
 
 import { Cover } from "@/components/cover";
 import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { usePlayer } from "@/components/player/player-provider";
 import { cn } from "@/lib/utils";
 import type { DiscoveryPlaylist } from "@/lib/discovery";
@@ -78,9 +79,10 @@ export function DiscoverCard({
           }}
           size="lg"
           tone="onDark"
-          className="absolute bottom-28 right-4 bg-black/40 backdrop-blur-sm"
+          className="absolute bottom-40 right-4 bg-black/40 backdrop-blur-sm"
         />
       )}
+      {lead && <SongMenu song={lead} tone="onDark" className="absolute right-4 bottom-28 size-10 bg-black/40 backdrop-blur-sm" />}
     </section>
   );
 }

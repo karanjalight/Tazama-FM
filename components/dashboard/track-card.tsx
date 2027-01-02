@@ -5,6 +5,7 @@ import { Pause, Play } from "lucide-react";
 import { Cover } from "@/components/cover";
 import { usePlayer } from "@/components/player/player-provider";
 import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { Equalizer } from "@/components/brand/equalizer";
 import type { Track } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
@@ -81,13 +82,13 @@ export function TrackCard({
         </div>
         <p
           className={cn(
-            "mt-2.5 truncate text-sm font-semibold",
+            "mt-2.5 truncate pr-7 text-sm font-semibold",
             isCurrent ? "text-green-700 dark:text-play" : "text-foreground",
           )}
         >
           {track.title}
         </p>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="truncate pr-7 text-xs text-muted-foreground">
           {track.artist ?? "Unknown artist"}
         </p>
       </button>
@@ -103,6 +104,7 @@ export function TrackCard({
         tone="onDark"
         className="absolute top-3.5 right-3.5 opacity-0 sm:top-4.5 sm:right-4.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
       />
+      <SongMenu song={track} className="absolute right-0 bottom-2 sm:right-1 sm:bottom-3" />
     </div>
   );
 }

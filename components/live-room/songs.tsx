@@ -4,7 +4,7 @@ import * as React from "react";
 import { Check, ChevronUp, Plus, Search, X } from "lucide-react";
 
 import { Cover } from "@/components/cover";
-import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { SearchFoot, SongLine, useSongSearch } from "@/components/social/song-picker";
 import type { LiveRequest, LiveState } from "@/lib/live/types";
 import type { Person, Song } from "@/lib/social/types";
@@ -26,7 +26,7 @@ function AddLine({ song, live }: { song: Song; live: LiveState }) {
   const lined = live.queue.find((q) => q.track.youtubeId === song.youtubeId);
   const on = live.playback.track?.youtubeId === song.youtubeId;
   return (
-    <SongLine song={song}>
+    <SongLine menu song={song}>
       {on ? <span className="shrink-0 text-xs font-semibold text-muted-foreground">On now</span>
         : lined?.mine ? <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background"><Check className="size-4.5" aria-label="Lined up" /></span>
         : <button type="button" onClick={() => void request(song)} aria-label={`Request ${song.title}`} className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground/8 transition hover:bg-foreground/15 active:scale-90"><Plus className="size-5" /></button>}
@@ -78,8 +78,8 @@ export function Songs({ live, people, autoFocus }: { live: LiveState; people: Ma
                   <span className="w-4 text-center text-sm font-semibold text-muted-foreground tabular-nums">{i + 1}</span>
                   <Cover title={q.track.title} src={q.track.thumbnailUrl} sizes="44px" className="size-11 shrink-0 rounded-md" />
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{q.track.title}</span><span className="block truncate text-xs text-muted-foreground">{[q.track.artist, who(q.by) && `asked for by ${who(q.by)}`].filter(Boolean).join(", ")}</span></span>
-                  {(host || q.by === live.me) && <button type="button" onClick={() => void act({ do: "unqueue", id: q.id })} aria-label={`Remove ${q.track.title}`} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/8 hover:text-foreground"><X className="size-4" /></button>}
                   <VoteButton q={q} />
+                  <SongMenu song={q.track} className="-mx-1.5" extra={host || q.by === live.me ? { label: "Take out of Up next", icon: X, onSelect: () => void act({ do: "unqueue", id: q.id }) } : undefined} />
                 </li>
               ))}
             </ol>
@@ -88,7 +88,7 @@ export function Songs({ live, people, autoFocus }: { live: LiveState; people: Ma
           {fitting.length > 0 && <><Head>Good for this room</Head><div className="grid grid-cols-1 @3xl:grid-cols-2">{fitting.map((t) => <AddLine key={t.youtubeId} song={t} live={live} />)}</div></>}
           {mine.length > 0 && <><Head>From what you play</Head><div className="grid grid-cols-1 @3xl:grid-cols-2">{mine.map((t) => <AddLine key={t.youtubeId} song={t} live={live} />)}</div></>}
           {live.playback.recent.length > 0 && (
-            <><Head>Just played</Head><div className="grid grid-cols-1 @3xl:grid-cols-2">{live.playback.recent.slice(0, 8).map((t, i) => <SongLine key={t.youtubeId + i} song={t} note={who(t.by) && `picked by ${who(t.by)}`}><LikeButton size="md" track={{ videoId: t.youtubeId, title: t.title, artist: t.artist, thumbnailUrl: t.thumbnailUrl }} /></SongLine>)}</div></>
+            <><Head>Just played</Head><div className="grid grid-cols-1 @3xl:grid-cols-2">{live.playback.recent.slice(0, 8).map((t, i) => <SongLine key={t.youtubeId + i} song={t} note={who(t.by) && `picked by ${who(t.by)}`} menu />)}</div></>
           )}
         </>
       )}

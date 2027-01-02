@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { deletePostAction, likePostAction, reportAction, sharePostAction, voteAction } from "@/app/dashboard/people/actions";
 import { Equalizer } from "@/components/brand/equalizer";
 import { Cover } from "@/components/cover";
+import { SongMenu } from "@/components/likes/song-menu";
 import { useLikes } from "@/components/likes/likes-provider";
 import type { Person, Post, Song } from "@/lib/social/types";
 import { cn, formatCompactCount, formatRelativeTime } from "@/lib/utils";
@@ -121,6 +122,7 @@ function TrackBody({ song, queue }: { song: Song; queue?: Song[] }) {
           <p className="mt-1 flex items-center gap-2 truncate text-sm text-white/75">{playing && <Equalizer playing bars={3} className="h-3" barClassName="bg-play" />}{song.artist}</p>
         </div>
         <SongButton song={song} queue={queue} className="size-14" />
+        <SongMenu song={song} tone="onDark" className="-mr-3 -ml-2" />
       </div>
     </div>
   );
@@ -154,6 +156,7 @@ function Battle({ post }: { post: Post }) {
               <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-black via-black/35 to-transparent" />
               {mine !== null && <div aria-hidden="true" className={cn("absolute inset-x-0 bottom-0 -z-10 transition-[height] duration-700", mine === i ? "bg-brand/55" : "bg-white/15")} style={{ height: `${share(i)}%` }} />}
               <SongButton song={song} queue={post.tracks} className={cn("absolute top-3", i ? "right-3" : "left-3")} />
+              <SongMenu song={song} tone="onDark" className={cn("absolute top-16 bg-black/35 backdrop-blur-sm", i ? "right-4" : "left-4")} />
               <div className="col-start-1 row-start-1 min-w-0 p-3 sm:p-4">
                 {mine !== null && <p className="text-4xl font-extrabold tabular-nums sm:text-5xl">{share(i)}%</p>}
                 <p className="line-clamp-2 text-base leading-tight font-bold sm:text-lg">{song.title}</p>

@@ -20,6 +20,7 @@ import { usePlayer } from "@/components/player/player-provider";
 import { LiveBar, LiveStrip, useAwayFromRoom } from "@/components/live-room/live-bar";
 import { useLive } from "@/components/live-room/live-provider";
 import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { cn } from "@/lib/utils";
 
 /**
@@ -65,7 +66,7 @@ export function NowPlayingBar() {
       <div className="fixed inset-x-2 bottom-17 z-40 overflow-hidden rounded-xl bg-neutral-800 text-white shadow-lift md:hidden">
         <LiveStrip />
         {current && <>
-        <div className="flex h-14 items-center gap-1 pr-1.5 pl-2">
+        <div className="flex h-14 items-center gap-0.5 pr-1 pl-2">
           <button type="button" onClick={() => expand()} aria-label="Open full screen player" className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <Cover title={current.title} src={current.thumbnailUrl ?? undefined} sizes="40px" className="size-10 shrink-0 rounded-md" />
             <span className="min-w-0">
@@ -80,6 +81,7 @@ export function NowPlayingBar() {
           <button type="button" onClick={togglePlay} aria-label={isPlaying ? "Pause" : "Play"} className="grid size-11 place-items-center">
             <PlayPauseIcon playing={isPlaying} className="size-6" />
           </button>
+          <SongMenu song={current} tone="onDark" />
         </div>
         <div aria-hidden="true" className="h-0.5 bg-white/20">
           <div className="h-full bg-white" style={{ width: `${durationMs > 0 ? Math.min(100, (positionMs / durationMs) * 100) : 0}%` }} />
@@ -138,14 +140,10 @@ export function NowPlayingBar() {
             </>
           )}
           {current && (
-            <LikeButton
-              track={{
-                videoId: current.youtubeId,
-                title: current.title,
-                artist: current.artist,
-                thumbnailUrl: current.thumbnailUrl,
-              }}
-            />
+            <span className="flex shrink-0 items-center">
+              <LikeButton track={{ videoId: current.youtubeId, title: current.title, artist: current.artist, thumbnailUrl: current.thumbnailUrl }} />
+              <SongMenu song={current} />
+            </span>
           )}
         </div>
 

@@ -7,6 +7,7 @@ import { Loader2, Send, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { replyToStoryAction } from "@/app/dashboard/people/actions";
+import { SongMenu } from "@/components/likes/song-menu";
 import { Cover } from "@/components/cover";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -125,6 +126,8 @@ function Viewer({ stories, start, onClose }: { stories: Story[]; start: number; 
               <Avatar person={story.person} dot={false} className="size-10" />
               <span className="min-w-0"><span className="block truncate text-sm font-semibold">{story.you ? "You" : story.person.name}</span><span className="block truncate text-xs text-white/70">{story.person.character.title}</span></span>
             </Link>
+            {/* Time stands still while the menu is open. */}
+            <SongMenu song={song} tone="onDark" onOpen={setHeld} />
             <button type="button" onClick={onClose} aria-label="Close" className="grid size-10 place-items-center rounded-full hover:bg-white/15"><X className="size-6" /></button>
           </div>
 

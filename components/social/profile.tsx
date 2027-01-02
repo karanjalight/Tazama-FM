@@ -144,7 +144,7 @@ function SongBox({ label, song, live }: { label: string; song: Song; live?: bool
   return (
     <div className="min-w-0 rounded-2xl bg-card p-2">
       <p className="flex items-center gap-2 px-2 pt-1 text-xs font-semibold text-muted-foreground" suppressHydrationWarning>{live && <Equalizer playing bars={3} className="h-3" barClassName="bg-play" />}{label}</p>
-      <SongLine song={song}><SongButton song={song} className="size-10 shadow-none" /></SongLine>
+      <SongLine menu song={song}><SongButton song={song} className="size-10 shadow-none" /></SongLine>
     </div>
   );
 }
@@ -179,7 +179,7 @@ function ListeningTab({ it, you, name }: { it: Listening; you: boolean; name: st
 
 function Row({ song, queue, note }: { song: Song; queue: Song[]; note: string }) {
   const { playing, toggle } = useSong(song, queue);
-  return <SongLine song={song} note={note} onPick={toggle}>{playing && <Equalizer playing bars={3} className="h-3.5" barClassName="bg-play" />}</SongLine>;
+  return <SongLine menu song={song} note={note} onPick={toggle}>{playing && <Equalizer playing bars={3} className="h-3.5" barClassName="bg-play" />}</SongLine>;
 }
 
 function Follows({ userId, which, onClose }: { userId: string; which: "followers" | "following"; onClose: () => void }) {

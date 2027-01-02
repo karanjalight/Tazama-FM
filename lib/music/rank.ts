@@ -31,6 +31,8 @@ export function buildTaste(
   picked: string[],
   familyOf: (genre: string) => string | undefined,
   now: number,
+  /** Songs they said they never want to hear. Unlike a skip, that doesn't fade. */
+  disliked: string[] = [],
 ): Taste {
   const genres = new Map<string, number>();
   const artists = new Map<string, number>();
@@ -64,13 +66,14 @@ export function buildTaste(
     const f = familyOf(g);
     if (f && v > (families.get(f) ?? 0)) families.set(f, v);
   }
+  const never = new Set(disliked);
   return {
     genres: scaled,
     families,
     artists: new Map([...artists].map(([a, v]) => [a, v / (Math.abs(v) + 3)])),
     heard,
-    rejected: new Set([...songs].filter(([, v]) => v < -0.3).map(([id]) => id)),
-    loved: [...songs].filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]).map(([id]) => id),
+    rejected: new Set([...songs].filter(([, v]) => v < -0.3).map(([id]) => id).concat(disliked)),
+    loved: [...songs].filter(([id, v]) => v > 0.5 && !never.has(id)).sort((a, b) => b[1] - a[1]).map(([id]) => id),
   };
 }
 

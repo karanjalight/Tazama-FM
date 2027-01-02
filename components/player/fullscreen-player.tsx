@@ -19,6 +19,7 @@ import {
 
 import { Cover } from "@/components/cover";
 import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { usePrefersReducedMotion } from "@/components/motion/use-prefers-reduced-motion";
 import { cn } from "@/lib/utils";
 
@@ -368,6 +369,7 @@ export function FullscreenPlayer({
                   }}
                 />
               )}
+              {currentTrack && <SongMenu song={currentTrack} tone="onDark" className="size-10" />}
             </div>
 
             <VolumeSlider

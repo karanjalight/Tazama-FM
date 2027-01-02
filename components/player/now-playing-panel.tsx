@@ -18,6 +18,7 @@ import { PlayPauseIcon, Scrubber, VolumeSlider } from "./controls";
 import { formatTime } from "./format";
 import { usePlayer } from "./player-provider";
 import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { cn } from "@/lib/utils";
 
 /**
@@ -113,16 +114,10 @@ export function NowPlayingPanel() {
                   {current.artist ?? "Unknown artist"}
                 </p>
               </div>
-              <LikeButton
-                size="md"
-                track={{
-                  videoId: current.youtubeId,
-                  title: current.title,
-                  artist: current.artist,
-                  thumbnailUrl: current.thumbnailUrl,
-                }}
-                className="-mr-1.5 shrink-0"
-              />
+              <span className="-mr-2 flex shrink-0">
+                <LikeButton size="md" track={{ videoId: current.youtubeId, title: current.title, artist: current.artist, thumbnailUrl: current.thumbnailUrl }} />
+                <SongMenu song={current} />
+              </span>
             </div>
 
             <div className="mt-4 space-y-1.5">
@@ -246,11 +241,11 @@ export function NowPlayingPanel() {
           {upNext.length > 0 ? (
             <ul className="-mx-2 space-y-0.5">
               {upNext.slice(0, 40).map(({ track, index }, i) => (
-                <li key={`${track.youtubeId}-${index}-${i}`}>
+                <li key={`${track.youtubeId}-${index}-${i}`} className="flex items-center rounded-xl pr-1 transition-colors hover:bg-muted">
                   <button
                     type="button"
                     onClick={() => playQueueIndex(index)}
-                    className="group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted"
+                    className="flex min-w-0 flex-1 items-center gap-3 px-2 py-1.5 text-left"
                   >
                     <Cover
                       title={track.title}
@@ -267,6 +262,7 @@ export function NowPlayingPanel() {
                       </span>
                     </span>
                   </button>
+                  <SongMenu song={track} />
                 </li>
               ))}
             </ul>

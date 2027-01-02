@@ -12,6 +12,9 @@ export interface LikeInput {
   thumbnailUrl: string | null;
 }
 
+/** What someone thinks of a song, when they've said. */
+export type Mark = "like" | "dislike";
+
 /** A persisted liked-track row. */
 export interface LikedTrack extends LikeInput {
   createdAt: string;

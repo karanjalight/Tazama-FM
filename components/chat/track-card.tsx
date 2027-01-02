@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Cover } from "@/components/cover";
 import { usePlayer } from "@/components/player/player-provider";
 import { LikeButton } from "@/components/likes/like-button";
+import { SongMenu } from "@/components/likes/song-menu";
 import { addToQueue } from "@/app/rooms/actions";
 import { cn } from "@/lib/utils";
 import type { ChatTrack } from "./types";
@@ -90,7 +91,7 @@ export function TrackCard({
           artist: track.artist,
           thumbnailUrl: track.thumbnail,
         }}
-        className="opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
+        className="opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100 [@media(hover:none)]:not-aria-pressed:hidden"
       />
       <button
         type="button"
@@ -112,6 +113,7 @@ export function TrackCard({
           )}
         />
       </button>
+      <SongMenu song={{ youtubeId: track.videoId, title: track.title, artist: track.artist, thumbnailUrl: track.thumbnail }} className="-ml-2" />
     </div>
   );
 }

@@ -120,3 +120,14 @@ test("the mood follows the listener's own clock", () => {
   assert.equal(moodFor(21, 5).title, "The weekend starts here");
   assert.deepEqual(localTime(at, "Not/AZone"), { hour: 21, day: 5 });
 });
+
+test("a disliked song never comes back, and its sound barely suffers", () => {
+  const long = NOW - 400 * DAY;
+  const loved: Signal = { youtubeId: "no", artistKey: "a", tags: ["gospel"], weight: 3, at: NOW };
+  const no: Signal = { youtubeId: "no", artistKey: "a", tags: ["gospel"], weight: -1, at: long };
+  const taste = buildTaste([loved, no], ["gospel"], fam, NOW, ["no"]);
+  assert.ok(taste.rejected.has("no"));
+  assert.ok(!taste.loved.includes("no"));
+  assert.ok((taste.genres.get("gospel") ?? 0) > 0.5);
+  assert.ok(!buildTaste([loved, no], ["gospel"], fam, NOW).rejected.has("no"));
+});

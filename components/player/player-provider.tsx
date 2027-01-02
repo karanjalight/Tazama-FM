@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { useLikes } from "@/components/likes/likes-provider";
 import {
   buildOrder,
   nextOrderPos,
@@ -298,6 +299,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
   });
 
+  const { isDisliked } = useLikes();
+  const dislikedRef = React.useRef(isDisliked);
+  React.useEffect(() => {
+    dislikedRef.current = isDisliked;
+  }, [isDisliked]);
+
   const queueIndex = order[orderPos] ?? -1;
 
   // Upcoming tracks in play order (drives the right-hand "Up Next" panel).
@@ -306,10 +313,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     for (let p = orderPos + 1; p < order.length; p++) {
       const qi = order[p];
       const track = queue[qi];
-      if (track) out.push({ track, index: qi });
+      if (track && !isDisliked(track.youtubeId)) out.push({ track, index: qi });
     }
     return out;
-  }, [order, orderPos, queue]);
+  }, [order, orderPos, queue, isDisliked]);
 
   // ── low-level: hand a videoId to the player (or queue it until ready) ──────
   /**
@@ -400,7 +407,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         playerRef.current?.pauseVideo();
         return;
       }
-      playOrderPos(pos);
+      // Songs they've disliked are stepped over; picking one by hand still plays it.
+      const { queue, order, repeat } = latest.current;
+      let to: number | null = pos;
+      for (let i = 0; to !== null && dislikedRef.current(queue[order[to]]?.youtubeId ?? ""); i++) {
+        to = i < order.length ? nextOrderPos(to, order.length, repeat === "off" ? "off" : "all") : null;
+      }
+      if (to === null) playerRef.current?.pauseVideo();
+      else playOrderPos(to);
     },
     [playOrderPos],
   );

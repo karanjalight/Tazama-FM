@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { SongMenu } from "@/components/likes/song-menu";
 import { Cover } from "@/components/cover";
 import { MusicHeader } from "@/components/music-header";
 import { posterGradient } from "@/lib/poster-colors";
@@ -392,15 +393,7 @@ export function PlaylistEditor({
                     <Plus className="size-4" />
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => remove(t.id)}
-                  aria-label={`Remove ${t.title}`}
-                  className="text-muted-foreground opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 max-sm:opacity-100"
-                >
-                  <X className="size-4" />
-                </Button>
+                <SongMenu song={{ youtubeId: t.videoId, title: t.title, artist: t.artist }} extra={{ label: "Remove from this playlist", icon: X, onSelect: () => remove(t.id) }} />
               </li>
             );
           })}

@@ -54,7 +54,7 @@ export function Comments({ postId, onCount, scroll }: { postId: string; onCount:
             <Avatar person={c.by} link className="size-9" />
             <div className="min-w-0 flex-1">
               <p className="break-words"><Link href={`/dashboard/people/${c.by.handle}`} prefetch={false} className="mr-1.5 font-semibold hover:underline">{c.by.name}</Link>{c.body}</p>
-              {c.track && <div className="mt-1.5 rounded-xl bg-foreground/6"><SongLine song={c.track}><SongButton song={c.track} className="size-9 shadow-none" /></SongLine></div>}
+              {c.track && <div className="mt-1.5 rounded-xl bg-foreground/6"><SongLine menu song={c.track}><SongButton song={c.track} className="size-9 shadow-none" /></SongLine></div>}
               <p className="mt-0.5 text-xs text-muted-foreground" suppressHydrationWarning>{formatRelativeTime(c.at)}</p>
             </div>
             <button type="button" onClick={() => void remove(c)} aria-label={c.mine ? "Delete your comment" : `Report ${c.by.name}’s comment`} className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/8 hover:text-foreground">{c.mine ? <Trash2 className="size-4" /> : <Flag className="size-3.5" />}</button>

@@ -228,7 +228,7 @@ function Mixtape({ chatId, nameOf, onClose }: { chatId: string; nameOf: (id: str
       <div className="-mx-2 min-h-56 flex-1 overflow-y-auto">
         {songs === null && <Loader2 className="mx-auto mt-10 size-5 animate-spin text-muted-foreground" />}
         {songs?.length === 0 && <p className="px-6 py-10 text-center text-sm text-muted-foreground">Nothing on it yet. Send a song to start the tape.</p>}
-        {songs?.map((s) => <SongLine key={s.youtubeId} song={s} note={`from ${nameOf(s.by) === "You" ? "you" : nameOf(s.by)}`}><SongButton song={s} queue={songs} className="size-9 shadow-none" /></SongLine>)}
+        {songs?.map((s) => <SongLine menu key={s.youtubeId} song={s} note={`from ${nameOf(s.by) === "You" ? "you" : nameOf(s.by)}`}><SongButton song={s} queue={songs} className="size-9 shadow-none" /></SongLine>)}
       </div>
     </Pane>
   );

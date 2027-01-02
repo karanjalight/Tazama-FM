@@ -1,4 +1,5 @@
 /** Live rooms for listeners. SERVER ONLY. */
+import { listDislikedIds } from "@/lib/likes/store";
 import { FREE_MINUTES_CAP, PLANS } from "@/lib/billing/plans";
 import { DEFAULT_GENRES } from "@/lib/genres";
 import { buildSuggestions } from "@/lib/rooms/suggestions";
@@ -53,10 +54,10 @@ type Room = Pick<LiveState, "room" | "playback" | "queue" | "here">;
 /** What the room would like next, beyond what people asked for. */
 export async function getIdeas(state: Room, limit: number): Promise<Song[]> {
   const ids = state.here.length ? state.here : [state.room.hostId];
-  const { data } = (await createAdminClient()?.from("profiles").select("genre_preferences").in("id", ids)) ?? {};
+  const [{ data }, never] = await Promise.all([createAdminClient()?.from("profiles").select("genre_preferences").in("id", ids) ?? { data: null }, listDislikedIds(...ids)]);
   const tastes = (data ?? []).flatMap((p) => (p.genre_preferences as string[] | null) ?? []);
   const exclude = [state.playback.track, ...state.playback.recent, ...state.queue.map((q) => q.track)].flatMap((t) => (t ? [t.youtubeId] : []));
-  const ask = (skip: string[]) => buildSuggestions({ roomGenres: state.room.genres, participantGenres: tastes.length ? tastes : DEFAULT_GENRES, exclude: skip, limit: Math.max(limit * 2, 20) });
+  const ask = (skip: string[]) => buildSuggestions({ roomGenres: state.room.genres, participantGenres: tastes.length ? tastes : DEFAULT_GENRES, exclude: [...skip, ...never], limit: Math.max(limit * 2, 20) });
   let songs = await ask(exclude);
   // A small catalogue can run out; better to repeat something than to go quiet.
   if (!songs.length) songs = await ask(exclude.slice(0, 3));

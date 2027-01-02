@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCountsAction, getMessageNotificationAction, getVoiceNoteUrlAction, listPendingVoiceNotesAction, markReadAction, markVoiceNotePlayedAction, trackSharePlayedAction } from "@/app/dashboard/chats/actions";
-import { likeTrack, unlikeTrack } from "@/app/dashboard/likes/actions";
+import { markTrack } from "@/app/dashboard/likes/actions";
 import { followAction, seeActivityAction } from "@/app/dashboard/people/actions";
 import type { Quick } from "@/lib/quick";
 import { logPlayAction } from "@/lib/social/actions";
@@ -16,8 +16,7 @@ const QUICK: Quick = {
   sharePlayed: trackSharePlayedAction,
   read: markReadAction,
   played: logPlayAction,
-  like: likeTrack,
-  unlike: unlikeTrack,
+  mark: markTrack,
   follow: followAction,
   seen: seeActivityAction,
 };

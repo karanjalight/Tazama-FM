@@ -5,7 +5,7 @@ import { Pause, Play } from "lucide-react";
 import { Cover } from "@/components/cover";
 import { Equalizer } from "@/components/brand/equalizer";
 import { usePlayer } from "@/components/player/player-provider";
-import { LikeButton } from "@/components/likes/like-button";
+import { SongActions } from "@/components/likes/song-menu";
 import { cn, formatCount } from "@/lib/utils";
 import type { Track } from "@/lib/tracks";
 
@@ -86,15 +86,7 @@ export function TrackRow({
         {track.views ? formatCount(track.views) : null}
       </span>
 
-      <LikeButton
-        track={{
-          videoId: track.youtubeId,
-          title: track.title,
-          artist: track.artist,
-          thumbnailUrl: track.thumbnailUrl,
-        }}
-        className="opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
-      />
+      <SongActions song={track} />
     </div>
     </div>
   );

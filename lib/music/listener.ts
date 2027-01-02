@@ -56,10 +56,11 @@ export async function getListener(userId: string, picked: string[], opts: { regi
   const since = new Date(now - 14 * DAY).toISOString();
   const none = { data: null };
 
-  const [catalog, listens, likes, saved, shown, near, followed] = await Promise.all([
+  const [catalog, listens, likes, dislikes, saved, shown, near, followed] = await Promise.all([
     getCatalog(),
     admin?.from("listens").select("youtube_id, title, artist, played_at, listened_seconds, track_seconds, gap_seconds, good").eq("user_id", userId).order("played_at", { ascending: false }).limit(1000) ?? none,
     admin?.from("liked_tracks").select("video_id, title, artist, created_at").eq("user_id", userId).limit(1000) ?? none,
+    admin?.from("disliked_tracks").select("video_id, title, artist, created_at").eq("user_id", userId).limit(1000) ?? none,
     admin?.from("playlist_tracks").select("video_id, title, artist, added_at, playlists!inner(user_id)").eq("playlists.user_id", userId).limit(1000) ?? none,
     admin?.from("track_impressions").select("youtube_id, shown").eq("user_id", userId).gte("last_shown_at", since).limit(1000) ?? none,
     admin?.rpc("music_neighbours", { p_user: userId, p_limit: 300 }) ?? none,
@@ -78,6 +79,8 @@ export async function getListener(userId: string, picked: string[], opts: { regi
   const signals = [
     ...played.map((l) => signal(l.youtube_id, l.title, l.artist, weigh(l), l.played_at)),
     ...(likes.data ?? []).map((l) => signal(l.video_id, l.title, l.artist, 3, l.created_at)),
+    // It's the song they turned down; the artist and the sound only dip a little.
+    ...(dislikes.data ?? []).map((l) => signal(l.video_id, l.title, l.artist, -1, l.created_at)),
     ...(saved.data ?? []).map((l) => signal(l.video_id, l.title, l.artist, 2, l.added_at)),
     ...follows.map((f): Signal => ({ youtubeId: "", artistKey: f.artist_key, tags: artists.byKey.get(f.artist_key)?.tags ?? [], weight: 4, at: Date.parse(f.created_at) })),
   ];
@@ -90,7 +93,7 @@ export async function getListener(userId: string, picked: string[], opts: { regi
     catalog,
     now,
     familyOf: genreFamily,
-    taste: buildTaste(signals, chosen, genreFamily, now),
+    taste: buildTaste(signals, chosen, genreFamily, now, (dislikes.data ?? []).map((l) => l.video_id as string)),
     neighbours: new Map(neighbours.map((n) => [n.youtube_id, n.score / closest])),
     shown: new Map((shown.data ?? []).map((s) => [s.youtube_id as string, s.shown as number])),
     recent: [...new Set(played.map((l) => l.youtube_id))],

@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Pause, Play } from "lucide-react";
 
 import { Cover } from "@/components/cover";
 import { Equalizer } from "@/components/brand/equalizer";
-import { LikeButton } from "@/components/likes/like-button";
+import { SongActions } from "@/components/likes/song-menu";
 import { PlayButton } from "@/components/artists/play-button";
 import { usePlayer } from "@/components/player/player-provider";
 import type { Chart, ChartEntry } from "@/lib/music/home";
@@ -74,7 +74,7 @@ function ChartRow({ entry, place, queue }: { entry: ChartEntry; place: number; q
   const playing = current && isPlaying;
 
   return (
-    <li className="group relative flex min-w-0 items-center rounded-lg pr-2 transition-colors hover:bg-foreground/8">
+    <li className="group relative flex min-w-0 items-center rounded-lg pr-1 transition-colors hover:bg-foreground/8">
       <button
         type="button"
         onClick={() => (current ? togglePlay() : play(track, queue))}
@@ -101,7 +101,7 @@ function ChartRow({ entry, place, queue }: { entry: ChartEntry; place: number; q
         </span>
         <Move move={move} />
       </button>
-      <LikeButton track={{ videoId: track.youtubeId, title: track.title, artist: track.artist, thumbnailUrl: track.thumbnailUrl }} />
+      <SongActions song={track} />
     </li>
   );
 }

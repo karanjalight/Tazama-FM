@@ -9,7 +9,8 @@ const AUTH_ONLY_PATHS = ["/login", "/signup"];
 /** Paths that require a signed-in user. */
 const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/business"];
 
-const LIVE_ROOM = /^\/dashboard\/live\/[a-z0-9-]+$/;
+// "null" was once remembered by mistake, for anyone who opened sign-up without a room.
+const LIVE_ROOM = /^\/dashboard\/live\/(?!null$)[a-z0-9-]+$/;
 const HEADED = "tz_headed";
 
 /**
@@ -79,7 +80,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // From a shared room link, straight to making an account.
-  const room = `/dashboard/live/${request.nextUrl.searchParams.get("room")}`;
+  const room = `/dashboard/live/${request.nextUrl.searchParams.get("room") ?? ""}`;
   if (!authed && pathname === "/signup" && LIVE_ROOM.test(room)) response.cookies.set(HEADED, room, { maxAge: 1800, sameSite: "lax", httpOnly: true, path: "/" });
 
   // Signing in, by password or Google, and signing up all end here.
